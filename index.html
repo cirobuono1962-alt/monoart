@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=3" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -239,12 +239,12 @@
           <label for="ord-note">Note</label>
           <textarea id="ord-note" rows="2"></textarea>
         </div>
+        <div id="ord-azioni-extra"></div>
+        <div id="ord-storia"></div>
         <div class="modale-azioni">
           <button type="button" id="btn-annulla-ordine" class="btn btn-secondario">Chiudi</button>
           <button type="submit" id="btn-salva-ordine" class="btn btn-accento">Salva</button>
         </div>
-        <div id="ord-azioni-extra"></div>
-        <div id="ord-storia"></div>
       </form>
     </div>
   </div>
@@ -265,11 +265,11 @@
             <option value="admin">Admin: tutto</option>
           </select>
         </div>
+        <div id="ute-extra"></div>
         <div class="modale-azioni">
           <button type="button" id="btn-annulla-utente" class="btn btn-secondario">Chiudi</button>
           <button type="submit" id="btn-salva-utente" class="btn btn-accento">Salva</button>
         </div>
-        <div id="ute-extra"></div>
       </form>
     </div>
   </div>
@@ -321,11 +321,11 @@
           <label for="art-note">Note</label>
           <textarea id="art-note" rows="2"></textarea>
         </div>
+        <div id="art-azioni-extra"></div>
         <div class="modale-azioni">
           <button type="button" id="btn-annulla-articolo" class="btn btn-secondario">Annulla</button>
           <button type="submit" id="btn-salva-articolo" class="btn btn-accento">Salva</button>
         </div>
-        <div id="art-azioni-extra"></div>
       </form>
     </div>
   </div>
@@ -390,11 +390,11 @@
           <div class="aiuto" id="cli-pos-esito">In Google Maps tieni premuto sul punto giusto, copia i due numeri e incollali qui.</div>
         </div>
         <div class="campo"><label for="cli-note">Note (citofono, piano, parcheggio...)</label><textarea id="cli-note" rows="2"></textarea></div>
+        <div id="cli-extra"></div>
         <div class="modale-azioni">
           <button type="button" id="btn-annulla-cliente" class="btn btn-secondario">Chiudi</button>
           <button type="submit" id="btn-salva-cliente" class="btn btn-accento">Salva</button>
         </div>
-        <div id="cli-extra"></div>
       </form>
     </div>
   </div>
@@ -468,15 +468,15 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js"></script>
-  <script src="js/dialoghi.js"></script>
-  <script src="js/dati.js"></script>
-  <script src="js/prova.js"></script>
-  <script src="js/avvio.js"></script>
-  <script src="js/auth.js"></script>
-  <script src="js/copia-foto.js"></script>
-  <script src="js/percorso.js"></script>
-  <script src="js/consegne.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/firebase-config.js?v=3"></script>
+  <script src="js/dialoghi.js?v=3"></script>
+  <script src="js/dati.js?v=3"></script>
+  <script src="js/prova.js?v=3"></script>
+  <script src="js/avvio.js?v=3"></script>
+  <script src="js/auth.js?v=3"></script>
+  <script src="js/copia-foto.js?v=3"></script>
+  <script src="js/percorso.js?v=3"></script>
+  <script src="js/consegne.js?v=3"></script>
+  <script src="js/app.js?v=3"></script>
 </body>
 </html>

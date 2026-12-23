@@ -180,3 +180,8 @@ a.btn { text-decoration: none; }
 .riga-registro span { color: var(--c1); font-weight: 600; font-size: .85rem; }
 .riga-registro p { font-size: .85rem; margin: 4px 0; overflow-wrap: anywhere; line-height: 1.4; }
 .riga-registro time { font-size: .78rem; color: var(--testo2); }
+
+/* ---- Finestre: Chiudi e Salva sempre visibili in fondo ---- */
+.modale { max-height: 92dvh; }
+.overlay:not(.dialogo) .modale { padding-bottom: 0; }
+.overlay:not(.dialogo) .modale-azioni { position: sticky; bottom: 0; z-index: 5; margin: 18px -20px 0; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--bordo); }
