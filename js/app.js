@@ -85,6 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="dettagli">${b}</div></div>
         <div class="qta">${s.disponibili}<small>disponibili</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun prodotto.</div>';
+    $("btn-copia-foto").classList.toggle("nascosto", MODALITA_PROVA || !isAdmin() || !articoli.some((a) => !a.foto));
     $("riepilogo-articoli").textContent = `${articoli.length} prodotti · ${pezzi} pezzi in magazzino · ${nSotto} sotto scorta`;
   }
   ["input-ricerca-art", "select-stato-art"].forEach((id) => $(id).addEventListener("input", renderMagazzino));
@@ -411,6 +412,36 @@ document.addEventListener("DOMContentLoaded", () => {
       }, editArt);
       chiudiArticolo();
     } catch (err) { avvisa("Errore nel salvataggio: " + err.message); }
+    b.disabled = false;
+  });
+
+  // ---------- Copia foto da Faniart ----------
+  $("btn-copia-foto").addEventListener("click", () => {
+    $("form-copia-foto").reset(); $("cf-esito").textContent = "";
+    $("modale-copia-foto").classList.remove("nascosto");
+  });
+  $("btn-annulla-copia-foto").addEventListener("click", () => $("modale-copia-foto").classList.add("nascosto"));
+  $("form-copia-foto").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!isAdmin()) return;
+    const b = $("btn-avvia-copia-foto"), esito = $("cf-esito");
+    b.disabled = true;
+    esito.textContent = "Copia in corso, non chiudere l'app...";
+    try {
+      const daFaniart = new Map();
+      (await leggiProdottiFaniart($("cf-email").value.trim(), $("cf-password").value)).forEach((x) => {
+        if (/^data:image\//.test(x.foto || "")) daFaniart.set(chiaveNome(x.nome), x.foto);
+      });
+      const abbinate = [], senza = [];
+      for (const a of articoli.filter((x) => !x.foto)) {
+        const foto = daFaniart.get(chiaveNome(a.nome));
+        if (foto) abbinate.push({ id: a.id, nome: a.nome, foto, impronta: await impronta(foto) });
+        else senza.push(a.nome);
+      }
+      await salvaFotoCopiate(abbinate);
+      esito.textContent = (abbinate.length === 1 ? "Copiata 1 foto." : "Copiate " + abbinate.length + " foto.") + (senza.length ? " Restano senza foto, perché in Faniart non c'è: " + senza.join(", ") + "." : "");
+    } catch (err) { esito.textContent = "Copia non riuscita: " + err.message; }
+    $("cf-password").value = "";
     b.disabled = false;
   });
 

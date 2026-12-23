@@ -41,6 +41,7 @@ Con `js/firebase-config.js` vuoto l'app parte con dati inventati e quattro tasti
 
 ## Primi dati
 - Prodotti: Magazzino > **Importa elenco**, una riga per prodotto: `nome; pezzi per scatola; scorta minima (scatole); giacenza (pezzi); codice; produci fino a (scatole)`
+- Foto: Magazzino > **Copia le foto da Faniart** le prende dai prodotti con lo stesso nome (il tasto sparisce quando tutti hanno la foto).
 - Clienti: Clienti > **Importa elenco**: `nome; via e numero; CAP; città; provincia; telefono; note`
 - Consegne > **Impostazioni del giro**: punto di partenza e chiave Google Maps.
 
