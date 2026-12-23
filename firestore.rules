@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // admin = tutto · segreteria = carica gli ordini · laboratorio = carica la produzione · autista = consegne
+    function utente() {
+      return get(/databases/$(database)/documents/utenti/$(request.auth.uid)).data;
+    }
+    function ruolo(ammessi) {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/utenti/$(request.auth.uid))
+        && utente().get('attivo', true) == true
+        && utente().ruolo in ammessi;
+    }
+    function admin() { return ruolo(['admin']); }
+    function tutti() { return ruolo(['admin', 'segreteria', 'laboratorio', 'autista']); }
+    function cambiaSolo(campi) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(campi);
+    }
+
+    match /utenti/{uid} {
+      allow read: if (request.auth != null && request.auth.uid == uid) || admin();
+      allow write: if admin();
+    }
+
+    // La giacenza la alza il laboratorio (carico) e la abbassa l'autista (consegna); il resto è dell'admin
+    match /articoli/{id} {
+      allow read: if tutti();
+      allow create, delete: if admin();
+      allow update: if admin()
+        || (ruolo(['laboratorio']) && cambiaSolo(['quantita', 'inProduzione'])
+            && request.resource.data.quantita > resource.data.quantita)
+        || (ruolo(['autista']) && cambiaSolo(['quantita'])
+            && request.resource.data.quantita < resource.data.quantita);
+    }
+
+    // La segreteria carica ordini nuovi; l'autista può solo segnare consegnato, una volta sola
+    match /ordini/{id} {
+      allow read: if tutti();
+      allow create: if ruolo(['admin', 'segreteria'])
+        && request.resource.data.stato == 'prenotato'
+        && request.resource.data.creatoDa == request.auth.uid;
+      allow update: if admin()
+        || (ruolo(['autista']) && cambiaSolo(['stato', 'ritiratoIl', 'aggiornatoDa'])
+            && resource.data.modalita == 'consegna'
+            && resource.data.stato == 'prenotato'
+            && request.resource.data.stato == 'ritirato');
+      allow delete: if admin();
+    }
+
+    // Carichi di produzione
+    match /produzioni/{id} {
+      allow read: if ruolo(['admin', 'laboratorio']);
+      allow create: if ruolo(['admin', 'laboratorio']) && request.resource.data.creatoDa == request.auth.uid;
+      // resource.data: un carico già annullato non può essere annullato due volte
+      allow delete: if admin() && resource.data.righe is map;
+    }
+
+    // Registro attività: ognuno scrive solo a nome proprio e con l'ora del server.
+    // Nessuno, nemmeno l'admin, può modificare o cancellare.
+    match /registro/{id} {
+      allow read: if admin();
+      allow create: if tutti()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ruolo == utente().ruolo
+        && request.resource.data.quando == request.time
+        && request.resource.data.testo is string && request.resource.data.testo.size() <= 2000;
+      allow update, delete: if false;
+    }
+
+    match /clienti/{id} {
+      allow read: if ruolo(['admin', 'segreteria', 'autista']);
+      allow write: if admin();
+    }
+
+    // Giro del giorno (id = data, es. 2026-12-23)
+    match /giri/{id} {
+      allow read, write: if ruolo(['admin', 'autista']);
+    }
+
+    // Punto di partenza, orari, chiave Google Maps
+    match /impostazioni/{id} {
+      allow read: if ruolo(['admin', 'autista']);
+      allow write: if admin();
+    }
+
+    // Contatore mensile dei calcoli Google
+    match /consumi/{id} {
+      allow read, create, update: if ruolo(['admin', 'autista']);
+    }
+  }
+}
