@@ -185,3 +185,7 @@ a.btn { text-decoration: none; }
 .modale { max-height: 92dvh; }
 .overlay:not(.dialogo) .modale { padding-bottom: 0; }
 .overlay:not(.dialogo) .modale-azioni { position: sticky; bottom: 0; z-index: 5; margin: 18px -20px 0; padding: 12px 20px max(12px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--bordo); }
+
+.pannello-copia { padding-bottom: 14px; margin-bottom: 22px; }
+.pannello-copia p { margin: 6px 0 12px; }
+.pannello-copia .aiuto { margin: 8px 0 0; }

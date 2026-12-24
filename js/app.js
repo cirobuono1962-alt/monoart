@@ -667,11 +667,36 @@ document.addEventListener("DOMContentLoaded", () => {
   ["reg-chi", "reg-tipo"].forEach((id) => $(id).addEventListener("change", renderRegistro));
   $("btn-reg-altre").addEventListener("click", () => { quanteReg += 200; apriRegistro(); });
 
+  // ---------- Copia di sicurezza (solo admin) ----------
+  function mostraUltimaCopia(d) {
+    const g = d?.quando?.toMillis ? Math.floor((Date.now() - d.quando.toMillis()) / 86400000) : null, el = $("copia-stato");
+    el.textContent = !d ? "Nessuna copia scaricata finora." : g === null ? "" : "Ultima copia: " + new Date(d.quando.toMillis()).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) + (g > 7 ? " (" + g + " giorni fa: è ora di farne un'altra)" : "") + ".";
+    el.style.color = !d || g > 7 ? "var(--errore)" : "";
+  }
+  $("btn-copia-dati").addEventListener("click", async () => {
+    if (!isAdmin()) return;
+    if (MODALITA_PROVA && window.self !== window.top) { avvisa("In questa anteprima i file non si possono scaricare. Nell'app vera il tasto funziona."); return; }
+    const b = $("btn-copia-dati");
+    b.disabled = true; b.textContent = "Preparo la copia...";
+    try {
+      if (!window.XLSX) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+      if (!window.JSZip) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+      const c = await creaCopiaDati(), url = URL.createObjectURL(c.blob), a = document.createElement("a");
+      a.href = url; a.download = "copia-monoart-" + oggiISO() + ".zip";
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      const testo = c.prodotti + " prodotti, " + c.ordini + " ordini, " + c.clienti + " clienti, " + c.operazioni + " righe di registro";
+      await segnaCopia(testo).catch(() => {});
+      avvisa("Copia scaricata: " + testo + ".\nLa trovi nella cartella Download. Contiene dati dei clienti: conservala in un posto sicuro, meglio se anche su una chiavetta.");
+    } catch (err) { avvisa("Copia non riuscita: " + err.message); }
+    b.disabled = false; b.textContent = "💾 Scarica una copia dei dati";
+  });
+
   // ---------- PDF ----------
   function caricaScript(src) {
     return new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = src; s.onload = res; s.onerror = () => rej(new Error("Caricamento libreria PDF fallito (controlla la connessione)"));
+      s.src = src; s.onload = res; s.onerror = () => rej(new Error("Caricamento fallito (controlla la connessione)"));
       document.head.appendChild(s);
     });
   }
@@ -856,6 +881,7 @@ document.addEventListener("DOMContentLoaded", () => {
     unsubs.push(ascoltaOrdini((l, e) => { if (e) return err(ruolo === "autista" ? "lista-giro" : ruolo === "laboratorio" ? "lista-produzione" : "lista-ordini")(e); ordini = l; renderTutto(); }));
     if (puoProdurre()) unsubs.push(ascoltaQuery(db.collection("produzioni").orderBy("creatoIl", "desc").limit(60), (l, e) => { if (e) return err("lista-carichi")(e); carichi = l; renderCarichi(); }));
     if (isAdmin()) unsubs.push(ascolta("utenti", "nome", (l, e) => { if (e) return err("lista-utenti")(e); utenti = l; renderUtenti(); renderRegistro(); }));
+    if (isAdmin()) unsubs.push(ascoltaDoc("impostazioni", "copia", (d, e) => { if (!e) mostraUltimaCopia(d); }));
     if (isAdmin()) { $("reg-giorno").value = $("reg-chi").value = $("reg-tipo").value = ""; quanteReg = 200; apriRegistro(); unsubs.push(() => { fineReg?.(); fineReg = null; }); }
   });
 });

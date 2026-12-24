@@ -27,6 +27,10 @@ Solo l'admin lo vede: chi ha fatto cosa, con data e ora, filtrabile per operator
 Le righe non si possono modificare o cancellare dall'app, nemmeno dall'admin (chi gestisce il progetto dalla console di Firebase può farlo).
 Serve un accesso personale per ogni persona: con un accesso condiviso il registro non distingue chi ha operato.
 
+## Copia di sicurezza
+Registro > **Scarica una copia dei dati** (solo admin) scarica uno zip con `monoart.xlsx`, da leggere in Excel, e `dati-completi.json`, con tutto l'archivio e le foto.
+Non contiene password né la chiave Google Maps. Contiene dati dei clienti: va conservato in un posto sicuro. L'app non ha un tasto per ricaricarla: il ripristino si fa a mano partendo dal file json.
+
 ## Prova
 Con `js/firebase-config.js` vuoto l'app parte con dati inventati e quattro tasti per provare i ruoli.
 

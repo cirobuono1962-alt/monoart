@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=3" />
+  <link rel="stylesheet" href="css/style.css?v=4" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -165,10 +165,16 @@
     <!-- REGISTRO ATTIVITÀ -->
     <div id="tab-registro" class="tab-content">
       <div class="container">
+        <div class="pannello pannello-copia">
+          <h2 class="titolo-scheda">Copia di sicurezza</h2>
+          <p class="testo-secondario">Scarica sul computer prodotti, ordini, clienti, produzione e registro. Fallo una volta a settimana.</p>
+          <button id="btn-copia-dati" class="btn btn-primario btn-blocco">💾 Scarica una copia dei dati</button>
+          <p id="copia-stato" class="aiuto" role="status"></p>
+        </div>
         <h2 class="titolo-scheda" style="margin-bottom:14px">Registro attività</h2>
         <div class="riga-due">
           <div class="campo"><label for="reg-chi">Operatore</label><select id="reg-chi"><option value="">Tutti gli operatori</option></select></div>
-          <div class="campo"><label for="reg-tipo">Operazioni</label><select id="reg-tipo"><option value="">Tutte</option><option value="ordini">Ordini</option><option value="produzione">Produzione</option><option value="consegne">Consegne</option><option value="magazzino">Magazzino</option><option value="clienti">Clienti</option><option value="operatori">Operatori</option></select></div>
+          <div class="campo"><label for="reg-tipo">Operazioni</label><select id="reg-tipo"><option value="">Tutte</option><option value="ordini">Ordini</option><option value="produzione">Produzione</option><option value="consegne">Consegne</option><option value="magazzino">Magazzino</option><option value="clienti">Clienti</option><option value="operatori">Operatori</option><option value="dati">Copie dei dati</option></select></div>
         </div>
         <div class="campo"><label for="reg-giorno">Giorno (vuoto = le ultime)</label><input type="date" id="reg-giorno" /></div>
         <div id="riepilogo-registro" class="riepilogo"></div>
@@ -468,15 +474,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=3"></script>
-  <script src="js/dialoghi.js?v=3"></script>
-  <script src="js/dati.js?v=3"></script>
-  <script src="js/prova.js?v=3"></script>
-  <script src="js/avvio.js?v=3"></script>
-  <script src="js/auth.js?v=3"></script>
-  <script src="js/copia-foto.js?v=3"></script>
-  <script src="js/percorso.js?v=3"></script>
-  <script src="js/consegne.js?v=3"></script>
-  <script src="js/app.js?v=3"></script>
+  <script src="js/firebase-config.js?v=4"></script>
+  <script src="js/dialoghi.js?v=4"></script>
+  <script src="js/dati.js?v=4"></script>
+  <script src="js/prova.js?v=4"></script>
+  <script src="js/avvio.js?v=4"></script>
+  <script src="js/auth.js?v=4"></script>
+  <script src="js/copia-foto.js?v=4"></script>
+  <script src="js/copia-dati.js?v=4"></script>
+  <script src="js/percorso.js?v=4"></script>
+  <script src="js/consegne.js?v=4"></script>
+  <script src="js/app.js?v=4"></script>
 </body>
 </html>
