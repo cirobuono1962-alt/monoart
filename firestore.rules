@@ -23,14 +23,14 @@ service cloud.firestore {
       allow write: if admin();
     }
 
-    // La giacenza la alza il laboratorio (carico) e la abbassa l'autista (consegna); il resto è dell'admin
+    // La giacenza la alza il laboratorio (carico) e la abbassano autista (consegna) e segreteria (spedizione); il resto è dell'admin
     match /articoli/{id} {
       allow read: if tutti();
       allow create, delete: if admin();
       allow update: if admin()
         || (ruolo(['laboratorio']) && cambiaSolo(['quantita', 'inProduzione'])
             && request.resource.data.quantita > resource.data.quantita)
-        || (ruolo(['autista']) && cambiaSolo(['quantita'])
+        || (ruolo(['autista', 'segreteria']) && cambiaSolo(['quantita'])
             && request.resource.data.quantita < resource.data.quantita);
     }
 
@@ -44,7 +44,13 @@ service cloud.firestore {
         || (ruolo(['autista']) && cambiaSolo(['stato', 'ritiratoIl', 'aggiornatoDa'])
             && resource.data.modalita == 'consegna'
             && resource.data.stato == 'prenotato'
-            && request.resource.data.stato == 'ritirato');
+            && request.resource.data.stato == 'ritirato')
+        // La segreteria segna spedito un ordine con corriere, una volta sola, e può correggere corriere e numero
+        || (ruolo(['segreteria']) && resource.data.modalita == 'spedizione'
+            && ((cambiaSolo(['stato', 'ritiratoIl', 'aggiornatoDa', 'corriere', 'tracking'])
+                  && resource.data.stato == 'prenotato'
+                  && request.resource.data.stato == 'ritirato')
+                || cambiaSolo(['aggiornatoDa', 'corriere', 'tracking'])));
       allow delete: if admin();
     }
 

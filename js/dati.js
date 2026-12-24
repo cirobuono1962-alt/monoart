@@ -89,8 +89,17 @@ function differenzeRighe(prima, dopo) {
     .map((id) => [id, Number(prima?.[id]) || 0, Number(dopo?.[id]) || 0]).filter(([, a, b]) => a !== b)
     .map(([id, a, b]) => nomeProdotto(id) + ": " + a + " → " + b + " pz");
 }
-const CAMPI_ORDINE = { cliente: "Cliente", telefono: "Telefono", dataRitiro: "Data", modalita: "Tipo", indirizzo: "Indirizzo", da: "Non prima delle", a: "Entro le", priorita: "Urgente", note: "Note" };
+const CAMPI_ORDINE = { cliente: "Cliente", telefono: "Telefono", dataRitiro: "Data", modalita: "Tipo", indirizzo: "Indirizzo", corriere: "Corriere", tracking: "Numero di spedizione", da: "Non prima delle", a: "Entro le", priorita: "Urgente", note: "Note" };
 const CAMPI_ARTICOLO = { nome: "Nome", codice: "Codice", perScatola: "Pezzi per scatola", quantita: "Giacenza", scortaMinima: "Scorta minima (pz)", scortaObiettivo: "Produci fino a (pz)", note: "Note" };
+
+// Le tre strade di un ordine. "stato" resta prenotato/ritirato per tutte
+const MODALITA = {
+  consegna: { nome: "Consegna", icona: "🚚", fatto: "Consegnato", tasto: "✅ Segna come consegnato (scala il magazzino)" },
+  spedizione: { nome: "Spedizione", icona: "📦", fatto: "Spedito", tasto: "📦 Segna come spedito (scala il magazzino)" },
+  ritiro: { nome: "Ritiro", icona: "🛍️", fatto: "Ritirato", tasto: "✅ Segna come ritirato (scala il magazzino)" }
+};
+const modalitaDi = (o) => MODALITA[o.modalita] || MODALITA.ritiro;
+const testoSpedizione = (o) => (o.modalita === "spedizione" ? [o.corriere, o.tracking ? "n. " + o.tracking : ""].filter(Boolean).join(" · ") : "");
 
 // ---- Prodotti ----
 // prima: il prodotto com'era all'apertura della scheda. Si salva solo la differenza, così un carico
@@ -160,19 +169,29 @@ async function eliminaOrdine(o) {
 }
 
 // Evasione: scala la giacenza. Riporta a prenotato: la rimette. I prodotti eliminati vengono saltati.
-async function cambiaStatoOrdine(ordine, nuovoStato, esistenti) {
+// spedizione: { corriere, tracking } quando il pacco parte
+async function cambiaStatoOrdine(ordine, nuovoStato, esistenti, spedizione) {
   const segno = nuovoStato === "ritirato" ? -1 : 1;
   const batch = db.batch();
   batch.update(db.collection("ordini").doc(ordine.id), {
     stato: nuovoStato,
     ritiratoIl: nuovoStato === "ritirato" ? FV.serverTimestamp() : null,
-    aggiornatoDa: currentUser.uid
+    aggiornatoDa: currentUser.uid,
+    ...(spedizione || {})
   });
   Object.entries(ordine.righe || {}).forEach(([artId, q]) => {
     if (Number(q) > 0 && esistenti.has(artId)) batch.update(db.collection("articoli").doc(artId), { quantita: FV.increment(segno * Number(q)) });
   });
-  const consegna = ordine.modalita === "consegna";
-  registra(batch, consegna ? "consegne" : "ordini", nuovoStato === "ritirato" ? (consegna ? "Consegnato" : "Ritirato dal cliente") : "Riportato a prenotato", descriviOrdine(ordine), ordine.id);
+  registra(batch, ordine.modalita === "consegna" ? "consegne" : "ordini", nuovoStato === "ritirato" ? modalitaDi(ordine).fatto : "Riportato a prenotato",
+    [descriviOrdine(ordine), testoSpedizione({ ...ordine, ...spedizione })].filter(Boolean).join(" · "), ordine.id);
+  await batch.commit();
+}
+
+// Corregge corriere e numero di un pacco già spedito
+async function salvaSpedizione(ordine, spedizione) {
+  const batch = db.batch();
+  batch.update(db.collection("ordini").doc(ordine.id), { ...spedizione, aggiornatoDa: currentUser.uid });
+  registra(batch, "ordini", "Spedizione aggiornata", ordine.cliente + " · " + (differenze(ordine, spedizione, { corriere: "Corriere", tracking: "Numero di spedizione" }).join("; ") || "nessun cambiamento"), ordine.id);
   await batch.commit();
 }
 

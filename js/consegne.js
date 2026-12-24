@@ -417,8 +417,8 @@ function creaConsegne(app) {
   }
   function aggiornaCollegato() {
     $("ord-suggerimenti").innerHTML = "";
-    const v = $("btn-ord-archivio"), consegna = $("ord-modalita").value === "consegna";
-    v.classList.toggle("nascosto", !!collegato || !isAdmin() || !consegna || $("ord-cliente").disabled);
+    const v = $("btn-ord-archivio"), consegna = $("ord-modalita").value === "consegna", conIndirizzo = $("ord-modalita").value !== "ritiro";
+    v.classList.toggle("nascosto", !!collegato || !isAdmin() || !conIndirizzo || $("ord-cliente").disabled);
     $("ord-collegato").textContent = collegato ? "👤 Cliente in archivio" : "";
     $("campo-consegna").classList.toggle("nascosto", !consegna);
   }
@@ -444,7 +444,7 @@ function creaConsegne(app) {
   // Chiamata da app.js quando si apre un ordine
   function apriOrdine(o) {
     collegato = (o?.clienteId && cliente(o.clienteId)) || null;
-    if (collegato && !o.altroIndirizzo && o.modalita === "consegna" && o.stato !== "ritirato") $("ord-indirizzo").value = indirizzoTesto(collegato);
+    if (collegato && !o.altroIndirizzo && o.modalita !== "ritiro" && o.stato !== "ritirato") $("ord-indirizzo").value = indirizzoTesto(collegato);
     $("ord-da").value = o?.da || "";
     $("ord-a").value = o?.a || "";
     $("ord-prio").checked = !!o?.priorita;
@@ -453,11 +453,12 @@ function creaConsegne(app) {
   // Chiamata da app.js al salvataggio: null = dati non validi
   function datiOrdine() {
     const consegna = $("ord-modalita").value === "consegna", da = $("ord-da").value, a = $("ord-a").value, ind = $("ord-indirizzo").value.trim();
-    if (consegna && !ind) { avvisa("Scrivi l'indirizzo di consegna."); return null; }
+    const conIndirizzo = $("ord-modalita").value !== "ritiro";
+    if (conIndirizzo && !ind) { avvisa("Scrivi l'indirizzo di " + (consegna ? "consegna" : "spedizione") + "."); return null; }
     if (consegna && da && a && da >= a) { avvisa("L'orario \"Entro le\" deve essere dopo \"Non prima delle\"."); return null; }
     return {
       clienteId: collegato?.id || null,
-      altroIndirizzo: !!(consegna && collegato && ind !== indirizzoTesto(collegato)),
+      altroIndirizzo: !!(conIndirizzo && collegato && ind !== indirizzoTesto(collegato)),
       da: consegna ? da : "", a: consegna ? a : "", priorita: consegna && $("ord-prio").checked
     };
   }

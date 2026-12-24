@@ -6,7 +6,7 @@ Ordini clienti, produzione, magazzino e consegne del laboratorio MonoArt.
 | Ruolo | Cosa vede | Cosa può fare |
 |---|---|---|
 | **admin** | Tutto | Tutto: prodotti, clienti, modifica ed eliminazione ordini, annullo carichi, operatori |
-| **segreteria** | Ordini clienti | Carica ordini nuovi. Li rilegge, ma non li modifica |
+| **segreteria** | Ordini clienti | Carica ordini nuovi e segna spediti quelli con corriere. Li rilegge, ma non li modifica |
 | **laboratorio** | Produzione | Vede cosa produrre e carica in magazzino i pezzi prodotti |
 | **autista** | Consegne | Calcola il giro, apre la navigazione, segna consegnato (scala il magazzino) |
 
@@ -21,6 +21,10 @@ I permessi non sono solo nascosti a schermo: li controlla anche Firebase con `fi
 - L'admin annulla un carico sbagliato toccandolo in "Ultimi carichi".
 
 Il **punto vendita** è un cliente come gli altri: nella sua scheda scegli il tipo "Punto vendita MonoArt".
+
+## Spedizioni con corriere
+Nell'ordine si sceglie **Spedizione con corriere**, con il giorno in cui parte il pacco. L'ordine resta fuori dal giro dell'autista ma conta per la produzione.
+Quando il pacco parte, admin o segreteria aprono l'ordine e toccano **Segna come spedito**: l'app chiede corriere e numero, e scala il magazzino.
 
 ## Registro attività
 Solo l'admin lo vede: chi ha fatto cosa, con data e ora, filtrabile per operatore, tipo e giorno. Aprendo un ordine, l'admin ne vede la storia.

@@ -27,8 +27,8 @@ function fogliExcel(d) {
   return {
     Prodotti: [["Prodotto", "Codice", "Pezzi per scatola", "Giacenza", "Prenotati", "Disponibili", "Scorta minima (pz)", "Produci fino a (pz)", "Note"],
       ...d.articoli.sort((a, b) => (a.nome || "").localeCompare(b.nome || "")).map((a) => [a.nome, a.codice || "", perScatola(a), n(a.quantita), pren[a.id] || 0, (Number(a.quantita) || 0) - (pren[a.id] || 0), n(a.scortaMinima), n(a.scortaObiettivo), a.note || ""])],
-    Ordini: [["Data", "Cliente", "Telefono", "Tipo", "Indirizzo", "Stato", "Prodotto", "Pezzi", "Note", "Caricato da"],
-      ...d.ordini.sort(perData).flatMap((o) => Object.entries(o.righe || {}).map(([id, q]) => [formattaData(o.dataRitiro), o.cliente || "", o.telefono || "", o.modalita === "consegna" ? "Consegna" : "Ritiro", o.indirizzo || "", o.stato === "ritirato" ? "Evaso" : "Da evadere", nomeArt.get(id) || "(prodotto eliminato)", n(q), o.note || "", chi(o.creatoDa)]))],
+    Ordini: [["Data", "Cliente", "Telefono", "Tipo", "Indirizzo", "Corriere", "Numero di spedizione", "Stato", "Prodotto", "Pezzi", "Note", "Caricato da"],
+      ...d.ordini.sort(perData).flatMap((o) => Object.entries(o.righe || {}).map(([id, q]) => [formattaData(o.dataRitiro), o.cliente || "", o.telefono || "", modalitaDi(o).nome, o.indirizzo || "", o.corriere || "", o.tracking || "", o.stato === "ritirato" ? "Evaso" : "Da evadere", nomeArt.get(id) || "(prodotto eliminato)", n(q), o.note || "", chi(o.creatoDa)]))],
     Clienti: [["Nome", "Tipo", "Via", "CAP", "Città", "Provincia", "Telefono", "Riceve dalle", "Fino alle", "Note"],
       ...d.clienti.sort((a, b) => (a.nome || "").localeCompare(b.nome || "")).map((c) => [c.nome, c.tipo === "puntovendita" ? "Punto vendita" : "Cliente", c.via || "", c.cap || "", c.citta || "", c.prov || "", c.telefono || "", c.da || "", c.a || "", c.note || ""])],
     Produzione: [["Data", "Prodotto", "Pezzi", "Operatore", "Note"],

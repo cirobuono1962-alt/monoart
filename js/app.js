@@ -95,7 +95,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderOrdini() {
     const st = $("select-stato-ordini").value;
     const t = $("input-ricerca-ordini").value.trim().toLowerCase();
-    let l = ordini.filter((o) => (!st || o.stato === st) && (!t || (o.cliente || "").toLowerCase().includes(t)));
+    let l = ordini.filter((o) => (!st || (st === "spedire" ? o.stato === "prenotato" && o.modalita === "spedizione" : o.stato === st)) && (!t || (o.cliente || "").toLowerCase().includes(t)));
     l.sort((a, b) => (a.dataRitiro || "").localeCompare(b.dataRitiro || ""));
     if (st === "ritirato") l.reverse();
     $("lista-ordini").innerHTML = l.length ? l.map((o) => {
@@ -103,7 +103,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const pezzi = righe.reduce((s, [, q]) => s + Number(q), 0);
       const g = giorniA(o.dataRitiro);
       let b = "";
-      if (o.stato === "ritirato") b = `<span class="badge ok">${o.modalita === "consegna" ? "Consegnato" : "Ritirato"}</span>`;
+      if (o.stato === "ritirato") b = `<span class="badge ok">${modalitaDi(o).fatto}</span>`;
       else if (g < 0) b = '<span class="badge">In ritardo</span>';
       else if (g === 0) b = '<span class="badge warn">Oggi</span>';
       else if (g === 1) b = '<span class="badge warn">Domani</span>';
@@ -111,12 +111,12 @@ document.addEventListener("DOMContentLoaded", () => {
       return `<div class="card ${cls}" data-id="${esc(o.id)}">
         <div class="info"><div class="titolo">${esc(o.cliente)}</div>
         <div class="dettagli">${righe.map(([id, q]) => q + "× " + esc(nomeArt(id))).join(", ")}</div>
-        <div class="dettagli">${giro.isPuntoVendita(o) ? "🏪 Punto vendita · " : ""}${o.modalita === "consegna" ? "🚚 Consegna" : "🛍️ Ritiro"} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "consegna" ? `<div class="dettagli">${esc(giro.indirizzoOrdine(o))}</div>` : ""}</div>
+        <div class="dettagli">${giro.isPuntoVendita(o) ? "🏪 Punto vendita · " : ""}${modalitaDi(o).icona} ${modalitaDi(o).nome} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "ritiro" ? "" : `<div class="dettagli">${esc(giro.indirizzoOrdine(o))}</div>`}${testoSpedizione(o) ? `<div class="dettagli">${esc(testoSpedizione(o))}</div>` : ""}</div>
         <div class="qta">${pezzi}<small>pezzi</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun ordine.</div>';
     const da = ordini.filter((o) => o.stato === "prenotato");
-    const pz = Object.values(prenotati()).reduce((s, q) => s + q, 0);
-    $("riepilogo-ordini").textContent = `${da.length} ordini da evadere · ${pz} pezzi prenotati`;
+    const pz = Object.values(prenotati()).reduce((s, q) => s + q, 0), sped = da.filter((o) => o.modalita === "spedizione").length;
+    $("riepilogo-ordini").textContent = `${da.length} ordini da evadere · ${pz} pezzi prenotati${sped ? " · " + sped + " da spedire" : ""}`;
   }
   ["input-ricerca-ordini", "select-stato-ordini"].forEach((id) => $(id).addEventListener("input", renderOrdini));
   $("lista-ordini").addEventListener("click", (e) => { const c = e.target.closest(".card"); if (c) apriOrdine(c.dataset.id); });
@@ -150,7 +150,13 @@ document.addEventListener("DOMContentLoaded", () => {
     $(outId).textContent = "Totale: " + tot + " pezzi";
   }
 
-  function aggiornaModalita() { $("campo-indirizzo").classList.toggle("nascosto", $("ord-modalita").value !== "consegna"); }
+  function aggiornaModalita() {
+    const m = $("ord-modalita").value;
+    $("campo-indirizzo").classList.toggle("nascosto", m === "ritiro");
+    $("campo-spedizione").classList.toggle("nascosto", m !== "spedizione");
+    $("etichetta-indirizzo").textContent = m === "spedizione" ? "Indirizzo di spedizione" : "Indirizzo di consegna";
+    $("etichetta-data").textContent = m === "spedizione" ? "Giorno in cui parte" : "Data";
+  }
   $("ord-modalita").addEventListener("change", aggiornaModalita);
   $("ord-righe").addEventListener("input", () => totaleRighe("ord-righe", "ord-totale"));
   $("ord-righe").addEventListener("change", () => totaleRighe("ord-righe", "ord-totale"));
@@ -169,6 +175,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("ord-data").value = o?.dataRitiro || "";
     $("ord-modalita").value = o?.modalita || "consegna";
     $("ord-indirizzo").value = o?.indirizzo || "";
+    $("ord-corriere").value = o?.corriere || "";
+    $("ord-tracking").value = o?.tracking || "";
     $("ord-cerca").value = "";
     aggiornaModalita();
     $("ord-note").value = o?.note || "";
@@ -183,16 +191,27 @@ document.addEventListener("DOMContentLoaded", () => {
     $("btn-salva-ordine").classList.toggle("nascosto", bloccato);
     const ex = $("ord-azioni-extra");
     ex.innerHTML = "";
+    const add = (txt, cls, fn) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn btn-blocco " + cls; b.style.marginTop = "10px"; b.textContent = txt;
+      b.addEventListener("click", async () => { b.disabled = true; await fn(); b.disabled = false; }); ex.appendChild(b);
+    };
+    // Il pacco lo può segnare come spedito anche la segreteria
+    if (o?.modalita === "spedizione" && puoCaricareOrdini()) {
+      add(ritirato ? "✏️ Cambia corriere o numero di spedizione" : MODALITA.spedizione.tasto, ritirato ? "btn-secondario" : "btn-primario", async () => {
+        const sp = await chiediSpedizione($("ord-corriere").value, $("ord-tracking").value, ritirato ? "Salva" : "Segna spedito");
+        if (!sp) return;
+        try {
+          if (ritirato) await salvaSpedizione(o, sp); else await cambiaStatoOrdine(o, "ritirato", esistenti(), sp);
+          chiudiOrdine();
+        } catch (e) { avvisa("Errore: " + (e.code === "permission-denied" ? "operazione non permessa. L'ordine è già stato spedito, oppure l'admin deve aggiornare le regole in Firebase." : e.message)); }
+      });
+    }
     if (o && w) {
-      const add = (txt, cls, fn) => {
-        const b = document.createElement("button");
-        b.type = "button"; b.className = "btn btn-blocco " + cls; b.style.marginTop = "10px"; b.textContent = txt;
-        b.addEventListener("click", async () => { b.disabled = true; await fn(); b.disabled = false; }); ex.appendChild(b);
-      };
-      if (!ritirato) add(o.modalita === "consegna" ? "✅ Segna come consegnato (scala il magazzino)" : "✅ Segna come ritirato (scala il magazzino)", "btn-primario", async () => {
+      if (!ritirato && o.modalita !== "spedizione") add(modalitaDi(o).tasto, "btn-primario", async () => {
         try { await cambiaStatoOrdine(o, "ritirato", esistenti()); chiudiOrdine(); } catch (e) { avvisa("Errore: " + e.message); }
       });
-      else add("↩️ Riporta a prenotato (rimette in magazzino)", "btn-secondario", async () => {
+      if (ritirato) add("↩️ Riporta a prenotato (rimette in magazzino)", "btn-secondario", async () => {
         try { await cambiaStatoOrdine(o, "prenotato", esistenti()); chiudiOrdine(); } catch (e) { avvisa("Errore: " + e.message); }
       });
       add("Elimina ordine", "btn-pericolo", async () => {
@@ -236,7 +255,9 @@ document.addEventListener("DOMContentLoaded", () => {
         telefono: $("ord-telefono").value.trim(),
         dataRitiro: $("ord-data").value,
         modalita: $("ord-modalita").value,
-        indirizzo: $("ord-modalita").value === "consegna" ? $("ord-indirizzo").value.trim() : "",
+        indirizzo: $("ord-modalita").value === "ritiro" ? "" : $("ord-indirizzo").value.trim(),
+        corriere: $("ord-modalita").value === "spedizione" ? $("ord-corriere").value.trim() : "",
+        tracking: $("ord-modalita").value === "spedizione" ? $("ord-tracking").value.trim() : "",
         note: $("ord-note").value.trim(),
         ...extra,
         righe
@@ -771,9 +792,8 @@ document.addEventListener("DOMContentLoaded", () => {
         let pz = 0;
         righe.forEach(([id, q]) => { pz += Number(q); totProd[id] = (totProd[id] || 0) + Number(q); });
         totPezzi += pz;
-        const cons = o.modalita === "consegna";
-        const dettagli = [cons ? giro.indirizzoOrdine(o) : "", o.note].filter(Boolean).join("\n");
-        return [formattaData(o.dataRitiro), cons ? "Consegna" : "Ritiro", o.cliente, o.telefono || "", dettagli, righe.map(([id, q]) => q + " x " + nomeArt(id)).join("\n"), pz, ""];
+        const dettagli = [o.modalita === "ritiro" ? "" : giro.indirizzoOrdine(o), testoSpedizione(o), o.note].filter(Boolean).join("\n");
+        return [formattaData(o.dataRitiro), modalitaDi(o).nome, o.cliente, o.telefono || "", dettagli, righe.map(([id, q]) => q + " x " + nomeArt(id)).join("\n"), pz, ""];
       });
       doc.autoTable({
         startY: 22,

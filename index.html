@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=4" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -62,6 +62,7 @@
           <input type="text" id="input-ricerca-ordini" placeholder="Cerca cliente..." />
           <select id="select-stato-ordini">
             <option value="prenotato">Da evadere</option>
+            <option value="spedire">Da spedire</option>
             <option value="ritirato">Evasi</option>
             <option value="">Tutti</option>
           </select>
@@ -212,22 +213,28 @@
             <input type="tel" id="ord-telefono" inputmode="tel" />
           </div>
           <div class="campo">
-            <label for="ord-data">Data</label>
+            <label for="ord-data" id="etichetta-data">Data</label>
             <input type="date" id="ord-data" required />
           </div>
         </div>
         <div class="campo">
-          <label for="ord-modalita">Ritiro o consegna</label>
+          <label for="ord-modalita">Come arriva al cliente</label>
           <select id="ord-modalita">
             <option value="consegna">Consegna (con l'autista)</option>
+            <option value="spedizione">Spedizione con corriere</option>
             <option value="ritiro">Ritiro (il cliente passa)</option>
           </select>
         </div>
         <div class="campo nascosto" id="campo-indirizzo">
-          <label for="ord-indirizzo">Indirizzo di consegna</label>
+          <label for="ord-indirizzo" id="etichetta-indirizzo">Indirizzo di consegna</label>
           <input type="text" id="ord-indirizzo" placeholder="Via, numero, città" />
           <button type="button" id="btn-ord-archivio" class="link-btn nascosto">👤 Salva il cliente in archivio</button>
         </div>
+        <div class="riga-due nascosto" id="campo-spedizione">
+          <div class="campo"><label for="ord-corriere">Corriere (se lo sai già)</label><input type="text" id="ord-corriere" list="elenco-corrieri" autocomplete="off" /></div>
+          <div class="campo"><label for="ord-tracking">Numero di spedizione</label><input type="text" id="ord-tracking" autocomplete="off" /></div>
+        </div>
+        <datalist id="elenco-corrieri"><option value="BRT"></option><option value="GLS"></option><option value="DHL"></option><option value="UPS"></option><option value="FedEx"></option><option value="SDA"></option><option value="Poste Italiane"></option></datalist>
         <div class="nascosto" id="campo-consegna">
           <div class="riga-due">
             <div class="campo"><label for="ord-da">Non prima delle</label><input type="time" id="ord-da" /></div>
@@ -474,16 +481,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=4"></script>
-  <script src="js/dialoghi.js?v=4"></script>
-  <script src="js/dati.js?v=4"></script>
-  <script src="js/prova.js?v=4"></script>
-  <script src="js/avvio.js?v=4"></script>
-  <script src="js/auth.js?v=4"></script>
-  <script src="js/copia-foto.js?v=4"></script>
-  <script src="js/copia-dati.js?v=4"></script>
-  <script src="js/percorso.js?v=4"></script>
-  <script src="js/consegne.js?v=4"></script>
-  <script src="js/app.js?v=4"></script>
+  <script src="js/firebase-config.js?v=5"></script>
+  <script src="js/dialoghi.js?v=5"></script>
+  <script src="js/dati.js?v=5"></script>
+  <script src="js/prova.js?v=5"></script>
+  <script src="js/avvio.js?v=5"></script>
+  <script src="js/auth.js?v=5"></script>
+  <script src="js/copia-foto.js?v=5"></script>
+  <script src="js/copia-dati.js?v=5"></script>
+  <script src="js/percorso.js?v=5"></script>
+  <script src="js/consegne.js?v=5"></script>
+  <script src="js/app.js?v=5"></script>
 </body>
 </html>
