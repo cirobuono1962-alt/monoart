@@ -74,9 +74,11 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // La segreteria aggiunge clienti nuovi, solo l'admin li modifica o elimina
     match /clienti/{id} {
       allow read: if ruolo(['admin', 'segreteria', 'autista']);
-      allow write: if admin();
+      allow create: if ruolo(['admin', 'segreteria']);
+      allow update, delete: if admin();
     }
 
     // Giro del giorno (id = data, es. 2026-12-23)

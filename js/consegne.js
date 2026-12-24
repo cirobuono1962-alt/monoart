@@ -17,7 +17,7 @@ async function salvaCliente(prima, dati) {
     registra(batch, "clienti", "Cliente creato", dati.nome + " · " + indirizzoTesto(dati), ref.id);
   }
   await batch.commit();
-  return ref.id;
+  return { id: ref.id, ...dati };
 }
 async function eliminaCliente(c) {
   const batch = db.batch();
@@ -416,22 +416,42 @@ function creaConsegne(app) {
     aggiornaCollegato();
   }
   function aggiornaCollegato() {
-    $("ord-suggerimenti").innerHTML = "";
+    chiudiTenda();
     const v = $("btn-ord-archivio"), consegna = $("ord-modalita").value === "consegna", conIndirizzo = $("ord-modalita").value !== "ritiro";
-    v.classList.toggle("nascosto", !!collegato || !isAdmin() || !conIndirizzo || $("ord-cliente").disabled);
+    v.classList.toggle("nascosto", !!collegato || !puoCaricareOrdini() || !conIndirizzo || $("ord-cliente").disabled);
     $("ord-collegato").textContent = collegato ? "👤 Cliente in archivio" : "";
     $("campo-consegna").classList.toggle("nascosto", !consegna);
   }
   $("ord-modalita").addEventListener("change", aggiornaCollegato);
-  $("ord-cliente").addEventListener("input", () => {
-    collegato = null;
-    aggiornaCollegato();
-    const t = $("ord-cliente").value.trim().toLowerCase();
-    if (t.length < 2) return;
-    $("ord-suggerimenti").innerHTML = clienti.filter((c) => c.nome.toLowerCase().includes(t)).slice(0, 5)
-      .map((c) => `<button type="button" class="sugg" data-id="${esc(c.id)}"><b>${esc(c.nome)}</b><br />${esc(indirizzoTesto(c))}</button>`).join("");
+  // Tendina: tutti i clienti in archivio, filtrati mentre si scrive
+  const tenda = $("ord-suggerimenti");
+  const chiudiTenda = () => { tenda.innerHTML = ""; $("ord-cliente").setAttribute("aria-expanded", "false"); };
+  function apriTenda() {
+    if ($("ord-cliente").disabled) return;
+    const t = collegato ? "" : $("ord-cliente").value.trim().toLowerCase(); // cliente già scelto: mostra tutti per cambiarlo
+    const l = clienti.filter((c) => (c.nome + " " + indirizzoTesto(c)).toLowerCase().includes(t)).sort((a, b) => a.nome.localeCompare(b.nome));
+    tenda.innerHTML = '<div class="tenda">' + '<button type="button" class="sugg nuovo">+ Nuovo cliente</button>'
+      + l.map((c) => `<button type="button" class="sugg" data-id="${esc(c.id)}"><b>${c.tipo === "puntovendita" ? "🏪 " : ""}${esc(c.nome)}</b><br />${esc(indirizzoTesto(c))}</button>`).join("")
+      + (l.length ? "" : `<p class="aiuto">${clienti.length ? "Nessun cliente con questo nome." : "Nessun cliente in archivio."}</p>`) + "</div>";
+    $("ord-cliente").setAttribute("aria-expanded", "true");
+  }
+  ["focus", "click"].forEach((ev) => $("ord-cliente").addEventListener(ev, () => { if (!tenda.innerHTML) apriTenda(); }));
+  $("ord-cliente").addEventListener("input", () => { collegato = null; aggiornaCollegato(); apriTenda(); });
+  $("ord-cliente").addEventListener("keydown", (e) => { if (e.key === "Escape") chiudiTenda(); });
+  document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#campo-cliente")) chiudiTenda(); });
+  document.addEventListener("focusin", (e) => { if (!e.target.closest("#campo-cliente")) chiudiTenda(); });
+  tenda.addEventListener("click", (e) => {
+    const b = e.target.closest(".sugg");
+    if (!b) return;
+    if (b.dataset.id) { collega(cliente(b.dataset.id)); return; }
+    const nome = collegato ? "" : $("ord-cliente").value.trim();
+    chiudiTenda();
+    tornaOrdine = true;
+    $("modale-ordine").classList.add("nascosto");
+    apriCliente(null);
+    $("cli-nome").value = nome;
+    if (nome) $("cli-telefono").value = $("ord-telefono").value.trim();
   });
-  $("ord-suggerimenti").addEventListener("click", (e) => { const b = e.target.closest(".sugg"); if (b) collega(cliente(b.dataset.id)); });
   $("btn-ord-archivio").addEventListener("click", () => {
     tornaOrdine = true;
     $("modale-ordine").classList.add("nascosto");
@@ -487,7 +507,7 @@ function creaConsegne(app) {
   const AIUTO_POS = $("cli-pos-esito").textContent;
 
   function apriCliente(id) {
-    const c = editCli = id ? cliente(id) : null, w = isAdmin();
+    const c = editCli = id ? cliente(id) : null, w = isAdmin() || (!id && puoCaricareOrdini()); // la segreteria aggiunge, solo l'admin modifica
     $("titolo-cliente").textContent = c ? c.nome : "Nuovo cliente";
     $("cli-tipo").value = c?.tipo || "cliente";
     ["nome", "telefono", "via", "citta", "cap", "prov", "da", "a", "note"].forEach((k) => { $("cli-" + k).value = c?.[k] || ""; });
@@ -504,12 +524,12 @@ function creaConsegne(app) {
     });
     $("modale-cliente").classList.remove("nascosto");
   }
-  function chiudiCliente(nuovoId) {
+  function chiudiCliente(nuovo) {
     chiudi("cliente");
     if (!tornaOrdine) return;
     tornaOrdine = false;
     $("modale-ordine").classList.remove("nascosto");
-    if (nuovoId) collega(cliente(nuovoId));
+    if (nuovo) collega(nuovo);
   }
   $("btn-nuovo-cliente").addEventListener("click", () => apriCliente(null));
   $("btn-annulla-cliente").addEventListener("click", () => chiudiCliente(null));
@@ -540,11 +560,11 @@ function creaConsegne(app) {
       && await chiedi("Hai cambiato l'indirizzo ma la posizione esatta è ancora quella vecchia. La cancello?")) p = null;
     $("btn-salva-cliente").disabled = true;
     try {
-      const id = await salvaCliente(editCli, {
+      const salvato = await salvaCliente(editCli, {
         nome: $("cli-nome").value.trim(), tipo: $("cli-tipo").value, telefono: $("cli-telefono").value.trim(), ...ind, da, a,
         sosta: numero($("cli-sosta").value), lat: p?.lat ?? null, lon: p?.lon ?? null, note: $("cli-note").value.trim()
       });
-      chiudiCliente(id);
+      chiudiCliente(salvato);
     } catch (err) { avvisa("Errore: " + err.message); }
     $("btn-salva-cliente").disabled = false;
   });

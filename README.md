@@ -6,7 +6,7 @@ Ordini clienti, produzione, magazzino e consegne del laboratorio MonoArt.
 | Ruolo | Cosa vede | Cosa può fare |
 |---|---|---|
 | **admin** | Tutto | Tutto: prodotti, clienti, modifica ed eliminazione ordini, annullo carichi, operatori |
-| **segreteria** | Ordini clienti | Carica ordini nuovi e segna spediti quelli con corriere. Li rilegge, ma non li modifica |
+| **segreteria** | Ordini clienti | Carica ordini nuovi, aggiunge clienti nuovi dall'ordine e segna spediti quelli con corriere. Li rilegge, ma non li modifica |
 | **laboratorio** | Produzione | Vede cosa produrre e carica in magazzino i pezzi prodotti |
 | **autista** | Consegne | Calcola il giro, apre la navigazione, segna consegnato (scala il magazzino) |
 

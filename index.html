@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=5" />
+  <link rel="stylesheet" href="css/style.css?v=6" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -201,9 +201,9 @@
     <div class="modale">
       <h2 id="modale-titolo-ordine">Nuovo ordine cliente</h2>
       <form id="form-ordine">
-        <div class="campo">
+        <div class="campo" id="campo-cliente">
           <label for="ord-cliente">Cliente</label>
-          <input type="text" id="ord-cliente" required placeholder="Nome cliente" autocomplete="off" />
+          <input type="text" id="ord-cliente" class="con-tenda" required placeholder="Scegli o scrivi il nome" autocomplete="off" role="combobox" aria-controls="ord-suggerimenti" aria-expanded="false" />
           <div id="ord-suggerimenti"></div>
           <div id="ord-collegato" class="aiuto"></div>
         </div>
@@ -481,16 +481,16 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=5"></script>
-  <script src="js/dialoghi.js?v=5"></script>
-  <script src="js/dati.js?v=5"></script>
-  <script src="js/prova.js?v=5"></script>
-  <script src="js/avvio.js?v=5"></script>
-  <script src="js/auth.js?v=5"></script>
-  <script src="js/copia-foto.js?v=5"></script>
-  <script src="js/copia-dati.js?v=5"></script>
-  <script src="js/percorso.js?v=5"></script>
-  <script src="js/consegne.js?v=5"></script>
-  <script src="js/app.js?v=5"></script>
+  <script src="js/firebase-config.js?v=6"></script>
+  <script src="js/dialoghi.js?v=6"></script>
+  <script src="js/dati.js?v=6"></script>
+  <script src="js/prova.js?v=6"></script>
+  <script src="js/avvio.js?v=6"></script>
+  <script src="js/auth.js?v=6"></script>
+  <script src="js/copia-foto.js?v=6"></script>
+  <script src="js/copia-dati.js?v=6"></script>
+  <script src="js/percorso.js?v=6"></script>
+  <script src="js/consegne.js?v=6"></script>
+  <script src="js/app.js?v=6"></script>
 </body>
 </html>
