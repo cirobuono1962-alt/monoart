@@ -197,3 +197,13 @@ a.btn { text-decoration: none; }
 .tenda .sugg:hover, .tenda .sugg:focus { background: #e3edf7; }
 .tenda .nuovo { position: sticky; top: 0; color: var(--c1); font-weight: 700; background: #f4f7f5; }
 .tenda .aiuto { padding: 10px 12px; margin: 0; }
+
+/* ---- Pallet ---- */
+.pannello-pallet { border: 1px solid var(--bordo); border-radius: 8px; padding: 12px; margin-bottom: 14px; background: #f4f7f5; }
+.pannello-pallet .sezione { margin-top: 0; }
+.pallet { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--bordo); font-size: .9rem; }
+.pallet strong { font-size: 1.35rem; color: var(--c1); text-align: right; white-space: nowrap; }
+.pallet small { display: block; font-size: .72rem; font-weight: 400; color: var(--testo2); }
+.riga-pedana { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0; }
+.riga-pedana label { margin: 0; }
+.campo.riga-pedana input { width: 90px; text-align: center; }

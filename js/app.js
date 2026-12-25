@@ -111,7 +111,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return `<div class="card ${cls}" data-id="${esc(o.id)}">
         <div class="info"><div class="titolo">${esc(o.cliente)}</div>
         <div class="dettagli">${righe.map(([id, q]) => q + "× " + esc(nomeArt(id))).join(", ")}</div>
-        <div class="dettagli">${giro.isPuntoVendita(o) ? "🏪 Punto vendita · " : ""}${modalitaDi(o).icona} ${modalitaDi(o).nome} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "ritiro" ? "" : `<div class="dettagli">${esc(giro.indirizzoOrdine(o))}</div>`}${testoSpedizione(o) ? `<div class="dettagli">${esc(testoSpedizione(o))}</div>` : ""}</div>
+        <div class="dettagli">${giro.isPuntoVendita(o) ? "🏪 Punto vendita · " : ""}${modalitaDi(o).icona} ${modalitaDi(o).nome} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "ritiro" ? "" : `<div class="dettagli">${esc(giro.indirizzoOrdine(o))}</div>`}${o.modalita === "spedizione" ? `<div class="dettagli">${esc(testoPallet(palletOrdine(o)))}</div>` : ""}${testoSpedizione(o) ? `<div class="dettagli">${esc(testoSpedizione(o))}</div>` : ""}</div>
         <div class="qta">${pezzi}<small>pezzi</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun ordine.</div>';
     const da = ordini.filter((o) => o.stato === "prenotato");
@@ -148,12 +148,27 @@ document.addEventListener("DOMContentLoaded", () => {
       r.querySelector(".conv").textContent = r.querySelector(".unita-sel").value === "sc" && q ? "= " + q + " pz" : "";
     });
     $(outId).textContent = "Totale: " + tot + " pezzi";
+    aggiornaPallet();
   }
 
+  const palletOrdine = (o) => calcolaPallet(scatoleOrdine(o.righe, articoli), pedanaDi(o));
+  const pedanaScritta = () => { const v = Number($("ord-pedana").value); return $("ord-pedana").value !== "" && v >= 0 && v <= 60 ? v : PALLET.pedana; };
+  function aggiornaPallet() {
+    let righe = editOrd?.righe;
+    const campi = [...document.querySelectorAll("#ord-righe .riga-ordine[data-id]")];
+    if (campi.length) righe = Object.fromEntries(campi.map((r) => [r.dataset.id, qtaPezzi(r)]));
+    const sc = scatoleOrdine(righe, articoli), l = calcolaPallet(sc, pedanaScritta());
+    $("ord-pallet").innerHTML = !sc ? '<p class="testo-secondario">Scrivi le quantità dei prodotti: qui compare l\'altezza del collo.</p>'
+      : `<p class="testo-secondario">${scatoleTesto(sc)} · ${l.length} pallet ${PALLET.base} cm</p>` + l.map((p, i) => {
+        const ultimo = p.scatole % PALLET.perStrato;
+        return `<div class="pallet"><div>${l.length > 1 ? "<b>Pallet " + (i + 1) + "</b> · " : ""}${scatoleTesto(p.scatole)}, ${p.strati} ${p.strati === 1 ? "strato" : "strati"}${ultimo ? " (l'ultimo con " + ultimo + ")" : ""}</div><strong>${cm(p.altezza)}<small>altezza totale</small></strong></div>`;
+      }).join("");
+  }
+  $("ord-pedana").addEventListener("input", aggiornaPallet);
   function aggiornaModalita() {
     const m = $("ord-modalita").value;
     $("campo-indirizzo").classList.toggle("nascosto", m === "ritiro");
-    $("campo-spedizione").classList.toggle("nascosto", m !== "spedizione");
+    ["campo-spedizione", "campo-pallet"].forEach((id) => $(id).classList.toggle("nascosto", m !== "spedizione"));
     $("etichetta-indirizzo").textContent = m === "spedizione" ? "Indirizzo di spedizione" : "Indirizzo di consegna";
     $("etichetta-data").textContent = m === "spedizione" ? "Giorno in cui parte" : "Data";
   }
@@ -176,6 +191,7 @@ document.addEventListener("DOMContentLoaded", () => {
     $("ord-modalita").value = o?.modalita || "consegna";
     $("ord-indirizzo").value = o?.indirizzo || "";
     $("ord-corriere").value = o?.corriere || "";
+    $("ord-pedana").value = pedanaDi(o);
     $("ord-tracking").value = o?.tracking || "";
     $("ord-cerca").value = "";
     aggiornaModalita();
@@ -225,7 +241,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (o && isAdmin()) storiaDi(o.id).then((l) => {
       if (editOrd === o && l.length) $("ord-storia").innerHTML = '<h3 class="sezione">Chi ha fatto cosa</h3>' + l.map(rigaRegistro).join("");
     }).catch(() => {});
-    if (bloccato) $("ord-totale").textContent = "Totale: " + Object.values(o?.righe || {}).reduce((t, q) => t + (Number(q) || 0), 0) + " pezzi";
+    if (bloccato) {
+      $("ord-totale").textContent = "Totale: " + Object.values(o?.righe || {}).reduce((t, q) => t + (Number(q) || 0), 0) + " pezzi";
+      aggiornaPallet();
+    }
     else totaleRighe("ord-righe", "ord-totale");
     $("modale-ordine").classList.remove("nascosto");
   }
@@ -257,6 +276,7 @@ document.addEventListener("DOMContentLoaded", () => {
         modalita: $("ord-modalita").value,
         indirizzo: $("ord-modalita").value === "ritiro" ? "" : $("ord-indirizzo").value.trim(),
         corriere: $("ord-modalita").value === "spedizione" ? $("ord-corriere").value.trim() : "",
+        pedanaCm: $("ord-modalita").value === "spedizione" && pedanaScritta() !== PALLET.pedana ? pedanaScritta() : null,
         tracking: $("ord-modalita").value === "spedizione" ? $("ord-tracking").value.trim() : "",
         note: $("ord-note").value.trim(),
         ...extra,
@@ -792,7 +812,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let pz = 0;
         righe.forEach(([id, q]) => { pz += Number(q); totProd[id] = (totProd[id] || 0) + Number(q); });
         totPezzi += pz;
-        const dettagli = [o.modalita === "ritiro" ? "" : giro.indirizzoOrdine(o), testoSpedizione(o), o.note].filter(Boolean).join("\n");
+        const dettagli = [o.modalita === "ritiro" ? "" : giro.indirizzoOrdine(o), o.modalita === "spedizione" ? testoPallet(palletOrdine(o)) : "", testoSpedizione(o), o.note].filter(Boolean).join("\n");
         return [formattaData(o.dataRitiro), modalitaDi(o).nome, o.cliente, o.telefono || "", dettagli, righe.map(([id, q]) => q + " x " + nomeArt(id)).join("\n"), pz, ""];
       });
       doc.autoTable({

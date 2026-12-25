@@ -89,7 +89,7 @@ function differenzeRighe(prima, dopo) {
     .map((id) => [id, Number(prima?.[id]) || 0, Number(dopo?.[id]) || 0]).filter(([, a, b]) => a !== b)
     .map(([id, a, b]) => nomeProdotto(id) + ": " + a + " → " + b + " pz");
 }
-const CAMPI_ORDINE = { cliente: "Cliente", telefono: "Telefono", dataRitiro: "Data", modalita: "Tipo", indirizzo: "Indirizzo", corriere: "Corriere", tracking: "Numero di spedizione", da: "Non prima delle", a: "Entro le", priorita: "Urgente", note: "Note" };
+const CAMPI_ORDINE = { cliente: "Cliente", telefono: "Telefono", dataRitiro: "Data", modalita: "Tipo", indirizzo: "Indirizzo", corriere: "Corriere", tracking: "Numero di spedizione", pedanaCm: "Pedana vuota (cm)", da: "Non prima delle", a: "Entro le", priorita: "Urgente", note: "Note" };
 const CAMPI_ARTICOLO = { nome: "Nome", codice: "Codice", perScatola: "Pezzi per scatola", quantita: "Giacenza", scortaMinima: "Scorta minima (pz)", scortaObiettivo: "Produci fino a (pz)", note: "Note" };
 
 // Le tre strade di un ordine. "stato" resta prenotato/ritirato per tutte
@@ -100,6 +100,31 @@ const MODALITA = {
 };
 const modalitaDi = (o) => MODALITA[o.modalita] || MODALITA.ritiro;
 const testoSpedizione = (o) => (o.modalita === "spedizione" ? [o.corriere, o.tracking ? "n. " + o.tracking : ""].filter(Boolean).join(" · ") : "");
+
+// ---- Pallet per il corriere ----
+// Scatole 40x30 cm alte 11: su un pallet 120x80 ce ne stanno 8 per strato. Il corriere ritira fino a 180 cm, pedana compresa
+const PALLET = { base: "120×80", perStrato: 8, altezzaScatola: 11, altezzaMax: 180, pedana: 15 };
+const cm = (n) => String(Math.round(n * 10) / 10).replace(".", ",") + " cm";
+const pedanaDi = (o) => (o?.pedanaCm == null ? PALLET.pedana : Number(o.pedanaCm));
+
+// Scatole di un ordine: ogni prodotto si arrotonda a scatole intere
+function scatoleOrdine(righe, articoli) {
+  return Object.entries(righe || {}).reduce((t, [id, q]) => {
+    const a = articoli.find((x) => x.id === id);
+    return t + (Number(q) > 0 ? Math.ceil(Number(q) / perScatola(a || {})) : 0);
+  }, 0);
+}
+// Riempie un pallet fino all'altezza massima, poi passa al successivo. altezza = strati + pedana
+function calcolaPallet(scatole, pedana) {
+  const maxStrati = Math.max(1, Math.floor((PALLET.altezzaMax - pedana) / PALLET.altezzaScatola)), out = [];
+  for (let resto = scatole; resto > 0;) {
+    const n = Math.min(resto, maxStrati * PALLET.perStrato), strati = Math.ceil(n / PALLET.perStrato);
+    out.push({ scatole: n, strati, altezza: strati * PALLET.altezzaScatola + pedana });
+    resto -= n;
+  }
+  return out;
+}
+const testoPallet = (l) => (l.length ? l.length + " pallet " + PALLET.base + ", " + (l.length > 1 ? "altezze " : "altezza ") + l.map((p) => cm(p.altezza)).join(" + ") : "");
 
 // ---- Prodotti ----
 // prima: il prodotto com'era all'apertura della scheda. Si salva solo la differenza, così un carico

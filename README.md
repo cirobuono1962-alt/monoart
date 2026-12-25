@@ -26,6 +26,8 @@ Il **punto vendita** è un cliente come gli altri: nella sua scheda scegli il ti
 Nell'ordine si sceglie **Spedizione con corriere**, con il giorno in cui parte il pacco. L'ordine resta fuori dal giro dell'autista ma conta per la produzione.
 Quando il pacco parte, admin o segreteria aprono l'ordine e toccano **Segna come spedito**: l'app chiede corriere e numero, e scala il magazzino.
 
+L'ordine calcola il collo: scatole intere per prodotto, 8 per strato (40×30×11 cm su pallet 120×80), massimo 180 cm con la pedana, poi un altro pallet. Le misure sono in `PALLET`, in `js/dati.js`; l'altezza della pedana vuota si può cambiare in ogni ordine.
+
 ## Registro attività
 Solo l'admin lo vede: chi ha fatto cosa, con data e ora, filtrabile per operatore, tipo e giorno. Aprendo un ordine, l'admin ne vede la storia.
 Le righe non si possono modificare o cancellare dall'app, nemmeno dall'admin (chi gestisce il progetto dalla console di Firebase può farlo).
