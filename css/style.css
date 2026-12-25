@@ -207,3 +207,10 @@ a.btn { text-decoration: none; }
 .riga-pedana { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 12px 0 0; }
 .riga-pedana label { margin: 0; }
 .campo.riga-pedana input { width: 90px; text-align: center; }
+
+/* ---- Anteprima delle prossime consegne ---- */
+.card.giorno { width: 100%; border-width: 0 0 0 5px; border-left-color: var(--c1); font: inherit; color: inherit; text-align: left; align-items: flex-start; }
+.card.giorno .titolo { display: block; color: var(--c1); }
+.fermata { display: block; margin-top: 9px; font-size: .88rem; }
+.fermata small { display: block; font-size: .78rem; color: var(--testo2); margin-top: 2px; }
+#lista-giro .stato-vuoto { padding: 20px 10px 6px; }

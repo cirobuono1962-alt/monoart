@@ -174,6 +174,21 @@ function creaConsegne(app) {
     return { g, daFare, tappe, fuori, daRicalcolare: daFare.length > 0 && (cambiato || fuori.length > 0) };
   }
 
+  // Giorno vuoto: le consegne da fare nei 7 giorni successivi. Un clic apre il giorno
+  function anteprimaConsegne(d) {
+    const fine = spostaGiorni(d, 7), giorni = {};
+    consegne.filter((c) => c.stato !== "consegnata" && c.data > d && c.data <= fine).forEach((c) => (giorni[c.data] ||= []).push(c));
+    const date = Object.keys(giorni).sort();
+    if (!date.length) return '<p class="testo-secondario" style="text-align:center">Nessuna consegna nemmeno nei 7 giorni successivi.</p>';
+    return '<h3 class="sezione">Prossime consegne</h3>' + date.map((g) => {
+      const nome = new Date(g + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }), n = giorni[g].length;
+      return `<button type="button" class="card giorno" data-giorno="${g}"><span class="info"><span class="titolo">${nome[0].toUpperCase() + nome.slice(1)}${g === spostaGiorni(oggiISO(), 1) ? " (domani)" : g === oggiISO() ? " (oggi)" : ""}</span>${giorni[g].map((c) => {
+        const x = cli(c), f = testoFascia(fascia(c));
+        return `<span class="fermata"><b>${esc(nomeCli(c))}</b>${c.priorita ? ' <span class="badge warn">Urgente</span>' : ""}<small>${x ? esc(indirizzoTesto(x)) : "Manca l'indirizzo"}${f ? " · riceve " + f : ""}</small><small>📦 ${esc(c.merce)}</small></span>`;
+      }).join("")}</span><span class="qta">${n}<small>${n === 1 ? "consegna" : "consegne"}</small></span></button>`;
+    }).join("");
+  }
+
   // ---------- Giro ----------
   function renderGiro() {
     const d = dataGiro(), s = statoGiro(d), w = puoConsegnare();
@@ -241,7 +256,7 @@ function creaConsegne(app) {
     const orfane = delGiorno(d).filter((c) => c.stato !== "consegnata" && !cli(c));
     if (orfane.length) h += '<h3 class="sezione">Manca l\'indirizzo: apri l\'ordine e scrivilo</h3>' + orfane.map((c) => cardConsegna(c)).join("");
     const fatte = delGiorno(d).filter((c) => c.stato === "consegnata");
-    $("lista-giro").innerHTML = h || `<div class="stato-vuoto">${fatte.length ? "Tutte le consegne del giorno sono fatte. 🎉" : "Nessuna consegna per questo giorno.<br />Compaiono qui gli ordini clienti con &quot;Consegna&quot;."}</div>`;
+    $("lista-giro").innerHTML = h || `<div class="stato-vuoto">${fatte.length ? "Tutte le consegne del giorno sono fatte. 🎉" : "Nessuna consegna per questo giorno.<br />Compaiono qui gli ordini clienti con &quot;Consegna&quot;."}</div>` + anteprimaConsegne(d);
     $("giro-fatte").innerHTML = fatte.length ? `<h3 class="sezione">Consegnate (${fatte.length})</h3><div class="lista">${fatte.map((c) => cardConsegna(c)).join("")}</div>` : "";
   }
 
@@ -338,6 +353,8 @@ function creaConsegne(app) {
 
   $("tab-giro").addEventListener("click", async (e) => {
     if (e.target.closest("#btn-pdf-giro")) { pdfGiro(); return; }
+    const giorno = e.target.closest("[data-giorno]");
+    if (giorno) { $("giro-data").value = giorno.dataset.giorno; oraModificata = false; renderGiro(); window.scrollTo(0, 0); return; }
     const card = e.target.closest(".card");
     if (card) { app.apriOrdine(card.dataset.id); return; }
     const t = e.target.closest(".tappa"), az = e.target.closest("[data-az]")?.dataset.az;
