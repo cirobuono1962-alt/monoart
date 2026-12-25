@@ -153,11 +153,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const palletOrdine = (o) => calcolaPallet(scatoleOrdine(o.righe, articoli), pedanaDi(o));
   const pedanaScritta = () => { const v = Number($("ord-pedana").value); return $("ord-pedana").value !== "" && v >= 0 && v <= 60 ? v : PALLET.pedana; };
-  function aggiornaPallet() {
+  function scatoleScritte() {
     let righe = editOrd?.righe;
     const campi = [...document.querySelectorAll("#ord-righe .riga-ordine[data-id]")];
     if (campi.length) righe = Object.fromEntries(campi.map((r) => [r.dataset.id, qtaPezzi(r)]));
-    const sc = scatoleOrdine(righe, articoli), l = calcolaPallet(sc, pedanaScritta());
+    return scatoleOrdine(righe, articoli);
+  }
+  function aggiornaPallet() {
+    const sc = scatoleScritte(), l = calcolaPallet(sc, pedanaScritta());
     $("ord-pallet").innerHTML = !sc ? '<p class="testo-secondario">Scrivi le quantità dei prodotti: qui compare l\'altezza del collo.</p>'
       : `<p class="testo-secondario">${scatoleTesto(sc)} · ${l.length} pallet ${PALLET.base} cm</p>` + l.map((p, i) => {
         const ultimo = p.scatole % PALLET.perStrato;
@@ -165,6 +168,32 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
   }
   $("ord-pedana").addEventListener("input", aggiornaPallet);
+
+  // Cartello da stampare: usa quello che si vede nell'ordine in questo momento
+  async function cambiaMittente(m) {
+    // La prima volta propone il punto di partenza del giro, se c'è
+    const nuovo = await chiediMittente(m || { nome: "MonoArt", ...(await leggiImpostazione("giro"))?.partenza });
+    if (nuovo) await salvaMittente(nuovo, m);
+    return nuovo;
+  }
+  const erroreCartello = (e) => avvisa(e.code === "permission-denied" ? "Non riesco a leggere il mittente: l'admin deve aggiornare le regole in Firebase." : "Errore: " + e.message);
+  $("btn-cartello").addEventListener("click", async () => {
+    const v = (id) => $(id).value.trim(), b = $("btn-cartello");
+    const dati = { cliente: v("ord-cliente"), telefono: v("ord-telefono"), indirizzo: v("ord-indirizzo"), corriere: v("ord-corriere"), tracking: v("ord-tracking"), pallet: calcolaPallet(scatoleScritte(), pedanaScritta()) };
+    const manca = [[dati.cliente, "il cliente"], [dati.indirizzo, "l'indirizzo di spedizione"], [dati.pallet.length, "le quantità dei prodotti"]].filter(([x]) => !x).map(([, t]) => t);
+    if (manca.length) { avvisa("Per il cartello manca: " + manca.join(", ") + "."); return; }
+    const giorno = $("ord-data").value || oggiISO();
+    b.disabled = true;
+    try {
+      let m = await leggiImpostazione("mittente");
+      if (!m && !isAdmin()) { avvisa("Manca il mittente: l'admin deve scriverlo una volta, con \"Cambia mittente\" sotto il tasto del cartello."); return; }
+      if (!m) m = await cambiaMittente(null);
+      if (m) await esportaPdf(creaCartelli(await preparaPdf(), dati, m), "cartello-" + (testoPdf(dati.cliente).replace(/[^\wÀ-ÿ]+/g, "-").replace(/^-|-$/g, "") || "pallet") + "-" + giorno + ".pdf");
+    } catch (e) { erroreCartello(e); } finally { b.disabled = false; }
+  });
+  $("btn-mittente").addEventListener("click", async () => {
+    try { await cambiaMittente(await leggiImpostazione("mittente")); } catch (e) { erroreCartello(e); }
+  });
   function aggiornaModalita() {
     const m = $("ord-modalita").value;
     $("campo-indirizzo").classList.toggle("nascosto", m === "ritiro");
@@ -205,6 +234,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("") : '<div class="stato-vuoto">Non ci sono ancora prodotti nel Magazzino.</div>';
     document.querySelectorAll("#form-ordine input, #form-ordine textarea, #form-ordine select").forEach((x) => { if (x.id !== "ord-cerca") x.disabled = bloccato; });
     $("btn-salva-ordine").classList.toggle("nascosto", bloccato);
+    $("btn-mittente").classList.toggle("nascosto", !w);
     const ex = $("ord-azioni-extra");
     ex.innerHTML = "";
     const add = (txt, cls, fn) => {

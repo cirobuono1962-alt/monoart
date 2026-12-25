@@ -86,9 +86,9 @@ service cloud.firestore {
       allow read, write: if ruolo(['admin', 'autista']);
     }
 
-    // Punto di partenza, orari, chiave Google Maps
+    // Punto di partenza, orari, chiave Google Maps. La segreteria legge solo il mittente dei cartelli
     match /impostazioni/{id} {
-      allow read: if ruolo(['admin', 'autista']);
+      allow read: if ruolo(['admin', 'autista']) || (id == 'mittente' && ruolo(['segreteria']));
       allow write: if admin();
     }
 
