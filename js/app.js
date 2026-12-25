@@ -781,6 +781,16 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   async function esportaPdf(doc, nome) {
     if (MODALITA_PROVA && window.self !== window.top) { avvisa("Il PDF è pronto, ma in questa anteprima i file non si possono scaricare. Nell'app installata si apre normalmente."); return; }
+    // Sul computer il PDF si apre in una scheda con la finestra di stampa; su telefono e tablet si condivide
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      doc.setProperties({ title: nome });
+      doc.autoPrint();
+      const url = URL.createObjectURL(doc.output("blob"));
+      if (window.open(url)) return;
+      // Chrome ha bloccato la scheda: con un clic diretto la lascia aprire
+      if (await chiedi("Il PDF è pronto.", "🖨️ Apri e stampa") && !window.open(url)) doc.save(nome);
+      return;
+    }
     const blob = doc.output("blob");
     const file = new File([blob], nome, { type: "application/pdf" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
