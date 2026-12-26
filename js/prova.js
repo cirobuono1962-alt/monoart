@@ -81,8 +81,9 @@ function creaFirebaseProva() {
     .forEach(([ruolo, nome]) => metti("utenti", ruolo, { nome, email: ruolo + "@esempio.it", ruolo, attivo: true }));
   // nome, pezzi per scatola, giacenza, scorta minima e "produci fino a" in scatole
   [["Cheesecake", 9, 30, 1, 4], ["Foresta nera", 9, 45, 2, 5], ["Limone", 9, 63, 2, 6], ["Pistacchio", 8, 22, 2, 6],
-    ["Pomodoro", 9, 60, 2, 6], ["Sigaro", 10, 34, 2, 6], ["Tiramisù", 9, 81, 2, 7], ["Tre cioccolati", 8, 40, 2, 5]]
-    .forEach(([nome, p, q, min, ob], i) => metti("articoli", "p" + i, { nome, codice: "MA" + String(i + 1).padStart(2, "0"), perScatola: p, quantita: q, scortaMinima: min * p, scortaObiettivo: ob * p, foto: null, note: "" }));
+    ["Pomodoro", 9, 60, 2, 6], ["Sigaro", 10, 34, 2, 6], ["Tiramisù", 9, 81, 2, 7], ["Tre cioccolati", 8, 40, 2, 5],
+    ["Croissant", 12, 60, 2, 6, "lievitati"], ["Panettone", 6, 15, 2, 5, "lievitati"], ["Veneziana", 10, 40, 1, 4, "lievitati"]]
+    .forEach(([nome, p, q, min, ob, tipo], i) => metti("articoli", "p" + i, { nome, ...(tipo ? { tipo } : {}), codice: "MA" + String(i + 1).padStart(2, "0"), perScatola: p, quantita: q, scortaMinima: min * p, scortaObiettivo: ob * p, foto: null, note: "" }));
   [["Punto vendita MonoArt", "puntovendita", "Via Roma 1", 45.4064, 11.8768, "07:30", "09:30"], ["Bar Centrale", "cliente", "Via Venezia 40", 45.4133, 11.9002, "", ""],
     ["Ristorante Al Ponte", "cliente", "Via Chiesanuova 80", 45.4152, 11.8402, "09:00", "12:00"], ["Hotel Aurora", "cliente", "Via Guizza 120", 45.3712, 11.8815, "", ""]]
     .forEach(([nome, tipo, via, lat, lon, da, a], i) => metti("clienti", "c" + i, { nome, tipo, via, citta: "Padova", cap: "35100", prov: "PD", telefono: "", note: "", da, a, sosta: null, lat, lon }));
@@ -93,7 +94,7 @@ function creaFirebaseProva() {
   ordine("c0", oggi, { p6: 18, p3: 8, p5: 10 });
   ordine("c1", oggi, { p4: 9, p2: 9 });
   ordine("c3", oggi, { p6: 9, p7: 8 }, { priorita: true });
-  ordine("c2", domani, { p0: 12, p1: 9 });
+  ordine("c2", domani, { p0: 12, p1: 9, p8: 12 });
   ordine("c0", dopo, { p3: 16, p6: 18, p2: 9 });
   const ruoliProva = { segreteria: "Segreteria", laboratorio: "Laboratorio", autista: "Autista" };
   [["segreteria", "ordini", "Ordine caricato", "Punto vendita MonoArt · " + formattaData(dopo) + " · 16× Pistacchio, 18× Tiramisù, 9× Limone", 95], ["laboratorio", "produzione", "Produzione caricata", "45× Tiramisù, 20× Sigaro", 50], ["autista", "consegne", "Giro calcolato", formattaData(oggi) + " · 3 tappe · partenza 07:00", 20]]

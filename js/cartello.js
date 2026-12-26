@@ -69,9 +69,9 @@ function disegnaBicchiere(doc, x, y) {
   doc.lines([[-2.2, 4], [3, 2.2], [-2.4, 4.6]], x + 10.5, y - 0.2); // crepa
 }
 
-// dati: { cliente, telefono, indirizzo, corriere, tracking, pallet: [{ scatole, altezza }] }
+// dati: { cliente, telefono, indirizzo, pallet: [{ scatole, altezza, tipo, num, di, corriere, tracking }] }
 function creaCartelli(JsPDF, dati, mittente) {
-  const doc = new JsPDF({ orientation: "landscape", format: "a4" }), n = dati.pallet.length;
+  const doc = new JsPDF({ orientation: "landscape", format: "a4" });
   const etichetta = (t, x, y) => { doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(90); doc.text(t, x, y); doc.setTextColor(0); };
   dati.pallet.forEach((p, i) => {
     if (i) doc.addPage();
@@ -80,17 +80,20 @@ function creaCartelli(JsPDF, dati, mittente) {
     doc.setFont("helvetica", "bold"); doc.setFontSize(104); doc.setTextColor(255);
     doc.text("FRAGILE", 148.5, 44, { align: "center" });
     disegnaBicchiere(doc, 22, 17); disegnaBicchiere(doc, 257, 17);
+    // Temperatura: il corriere deve capire subito se serve il freddo
+    doc.setFillColor(...TIPI[p.tipo].colore); doc.rect(10, 54, 277, 15, "F");
+    doc.setFontSize(32); doc.text(TIPI[p.tipo].cartello, 148.5, 65.5, { align: "center" });
     // Destinatario
-    doc.setDrawColor(0); doc.setLineWidth(1.2); doc.rect(10, 56, 277, 90);
-    etichetta("DESTINATARIO", 16, 64);
-    let y = scriviGrande(doc, dati.cliente, 16, 67, 265, 28, 54, 20) + 1;
+    doc.setDrawColor(0); doc.setLineWidth(1.2); doc.rect(10, 72, 277, 75);
+    etichetta("DESTINATARIO", 16, 79);
+    let y = scriviGrande(doc, dati.cliente, 16, 81, 265, 22, 48, 18) + 1;
     doc.setFont("helvetica", "normal");
     const [via, ...citta] = righeIndirizzo(dati.indirizzo);
-    y = scriviGrande(doc, via, 16, y, 265, 17, 38, 16) + 1;
+    y = scriviGrande(doc, via, 16, y, 265, 14, 32, 14) + 1;
     doc.setFont("helvetica", "bold");
-    y = scriviGrande(doc, citta.join(" "), 16, y, 265, 17, 44, 18) + 1;
+    y = scriviGrande(doc, citta.join(" "), 16, y, 265, 15, 36, 16) + 1;
     doc.setFont("helvetica", "normal");
-    if (dati.telefono) scriviGrande(doc, "Tel. " + dati.telefono, 16, y, 265, 10, 22, 14);
+    if (dati.telefono) scriviGrande(doc, "Tel. " + dati.telefono, 16, y, 265, 9, 20, 13);
     // Mittente
     doc.setLineWidth(0.6); doc.rect(10, 150, 152, 50);
     etichetta("MITTENTE", 16, 158);
@@ -102,10 +105,10 @@ function creaCartelli(JsPDF, dati, mittente) {
     // Pallet
     doc.rect(166, 150, 121, 50);
     doc.setFont("helvetica", "bold");
-    y = scriviGrande(doc, "PALLET " + (i + 1) + " di " + n, 172, 153, 109, 17, 42, 20) + 2;
+    y = scriviGrande(doc, "PALLET " + p.num + " di " + p.di, 172, 153, 109, 17, 42, 20) + 2;
     doc.setFont("helvetica", "normal");
     y = scriviGrande(doc, p.scatole + (p.scatole === 1 ? " scatola" : " scatole") + " - altezza " + cm(p.altezza), 172, y, 109, 9, 20, 11) + 1;
-    scriviGrande(doc, [dati.corriere, dati.tracking ? "n. " + dati.tracking : ""].filter(Boolean).join(" - "), 172, y, 109, 14, 18, 10);
+    scriviGrande(doc, [TIPI[p.tipo].nome, p.corriere, p.tracking ? "n. " + p.tracking : ""].filter(Boolean).join(" - "), 172, y, 109, 14, 18, 10);
   });
   return doc;
 }

@@ -387,7 +387,7 @@ function creaConsegne(app) {
         head: [["N.", "Arrivo", "Cliente", "Indirizzo", "Merce e note", "Fatto"]],
         body: s.tappe.map((t, i) => {
           const c = cli(t.con), f = testoFascia(fascia(t.con));
-          return [i + 1, secAOra(t.arrivo), c.nome + (c.telefono ? "\n" + c.telefono : ""), indirizzoTesto(c) + (f ? "\nRiceve " + f : ""), [t.con.merce, c.note, t.con.note].filter(Boolean).join("\n"), ""];
+          return [i + 1, secAOra(t.arrivo), c.nome + (c.telefono ? "\n" + c.telefono : ""), indirizzoTesto(c) + (f ? "\nRiceve " + f : ""), [t.con.mercePdf, c.note, t.con.note].filter(Boolean).join("\n"), ""];
         }),
         styles: { fontSize: 9, valign: "middle" },
         headStyles: { fillColor: [31, 78, 121] },
@@ -652,7 +652,7 @@ function creaConsegne(app) {
     consegne = app.ordini().filter((o) => o.modalita === "consegna").map((o) => ({
       id: o.id, o, clienteId: o.clienteId, clienteNome: o.cliente, data: o.dataRitiro, note: o.note || "",
       stato: o.stato === "ritirato" ? "consegnata" : "da_fare", da: o.da || "", a: o.a || "", priorita: !!o.priorita,
-      merce: Object.entries(o.righe || {}).filter(([, q]) => q > 0).map(([id, q]) => q + "× " + app.nomeArt(id)).join(", ")
+      merce: app.merce(o.righe), mercePdf: app.mercePdf(o.righe)
     }));
     renderGiro();
   }

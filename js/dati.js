@@ -22,6 +22,21 @@ function formattaData(iso) {
 function perScatola(a) { return Math.max(1, Math.floor(Number(a.perScatola)) || 1); }
 const numOppureNull = (v) => (v == null || v === "" ? null : Number(v));
 
+// ---- I due magazzini ----
+// Ogni prodotto sta in uno solo. Un prodotto senza "tipo" (creato prima della divisione) è una monoporzione
+const TIPI = {
+  monoporzioni: { nome: "Monoporzioni", icona: "❄️", temp: "-18 °C", corriere: "Corriere refrigerato", cartello: "CATENA DEL FREDDO: TENERE A -18 °C", colore: [31, 78, 121] },
+  lievitati: { nome: "Lievitati", icona: "🥐", temp: "temperatura ambiente", corriere: "Corriere normale", cartello: "TEMPERATURA AMBIENTE", colore: [140, 84, 20] }
+};
+const tipoDi = (a) => (a?.tipo === "lievitati" ? "lievitati" : "monoporzioni");
+const nomeTipo = (t) => TIPI[t].nome + " (" + TIPI[t].temp + ")";
+// Divide le righe di un ordine per magazzino: [["monoporzioni", { id: pezzi }], ["lievitati", { ... }]], senza i vuoti
+function dividiRighe(righe, articoli) {
+  const r = { monoporzioni: {}, lievitati: {} };
+  Object.entries(righe || {}).forEach(([id, q]) => { if (Number(q) > 0) r[tipoDi(articoli.find((a) => a.id === id))][id] = q; });
+  return Object.entries(r).filter(([, x]) => Object.keys(x).length);
+}
+
 // Pezzi prenotati dai clienti (ordini non ancora evasi)
 function calcolaPrenotati(ordini) {
   const p = {};
@@ -90,7 +105,7 @@ function differenzeRighe(prima, dopo) {
     .map(([id, a, b]) => nomeProdotto(id) + ": " + a + " → " + b + " pz");
 }
 const CAMPI_ORDINE = { cliente: "Cliente", telefono: "Telefono", dataRitiro: "Data", modalita: "Tipo", indirizzo: "Indirizzo", corriere: "Corriere", tracking: "Numero di spedizione", pedanaCm: "Pedana vuota (cm)", da: "Non prima delle", a: "Entro le", priorita: "Urgente", note: "Note" };
-const CAMPI_ARTICOLO = { nome: "Nome", codice: "Codice", perScatola: "Pezzi per scatola", quantita: "Giacenza", scortaMinima: "Scorta minima (pz)", scortaObiettivo: "Produci fino a (pz)", note: "Note" };
+const CAMPI_ARTICOLO = { nome: "Nome", tipo: "Magazzino", codice: "Codice", perScatola: "Pezzi per scatola", quantita: "Giacenza", scortaMinima: "Scorta minima (pz)", scortaObiettivo: "Produci fino a (pz)", note: "Note" };
 
 // Le tre strade di un ordine. "stato" resta prenotato/ritirato per tutte
 const MODALITA = {
@@ -124,6 +139,9 @@ function calcolaPallet(scatole, pedana) {
   }
   return out;
 }
+// I due magazzini non viaggiano insieme: ognuno ha i suoi pallet, numerati a parte
+const palletPerTipo = (righe, articoli, pedana) => dividiRighe(righe, articoli).flatMap(([tipo, r]) =>
+  calcolaPallet(scatoleOrdine(r, articoli), pedana).map((p, i, l) => ({ ...p, tipo, num: i + 1, di: l.length })));
 const testoPallet = (l) => (l.length ? l.length + " pallet " + PALLET.base + ", " + (l.length > 1 ? "altezze " : "altezza ") + l.map((p) => cm(p.altezza)).join(" + ") : "");
 
 // ---- Prodotti ----
@@ -137,14 +155,21 @@ async function salvaArticolo(id, dati, prima) {
     delete base.quantita;
     const diff = dati.quantita - (Number(prima.quantita) || 0);
     if (diff) base.quantita = FV.increment(diff);
-    const cambi = differenze(prima, dati, CAMPI_ARTICOLO);
+    const cambi = differenze({ ...prima, tipo: tipoDi(prima) }, dati, CAMPI_ARTICOLO);
     if ((prima.foto || null) !== dati.foto) cambi.push("Foto cambiata");
     batch.update(ref, base);
     registra(batch, "magazzino", "Prodotto modificato", dati.nome + " · " + (cambi.join("; ") || "nessun cambiamento"), id);
   } else {
     batch.set(ref, { ...base, creatoIl: ts });
-    registra(batch, "magazzino", "Prodotto creato", dati.nome + " · giacenza " + dati.quantita + " pz", ref.id);
+    registra(batch, "magazzino", "Prodotto creato", dati.nome + " · " + TIPI[tipoDi(dati)].nome + " · giacenza " + dati.quantita + " pz", ref.id);
   }
+  await batch.commit();
+}
+// Sposta più prodotti nell'altro magazzino. Le giacenze non cambiano
+async function spostaArticoli(lista, tipo) {
+  const batch = db.batch(), nomi = lista.map((a) => a.nome).join(", ");
+  lista.forEach((a) => batch.update(db.collection("articoli").doc(a.id), { tipo, aggiornatoIl: FV.serverTimestamp(), aggiornatoDa: currentUser.uid }));
+  registra(batch, "magazzino", "Prodotti spostati in " + TIPI[tipo].nome, lista.length + ": " + nomi);
   await batch.commit();
 }
 async function eliminaArticolo(a) {
@@ -167,23 +192,33 @@ async function importa(coll, lista, tipo, azione) {
 const importaArticoli = (lista) => importa("articoli", lista, "magazzino", "Prodotti importati");
 
 // ---- Ordini clienti ----
-async function salvaOrdine(id, dati) {
+// Un ordine con corriere che contiene monoporzioni e lievitati diventa due spedizioni collegate (stesso "gruppo"),
+// ognuna con il suo corriere, i suoi pallet e la sua partenza. parti: le righe divise per magazzino, oppure null
+async function salvaOrdine(id, dati, parti) {
   const ts = FV.serverTimestamp();
-  const base = { ...dati, aggiornatoIl: ts, aggiornatoDa: currentUser.uid };
+  const prima = db.collection("ordini").doc(...(id ? [id] : []));
+  const base = { ...dati, ...(parti ? { righe: parti[0][1], gruppo: prima.id } : {}), aggiornatoIl: ts, aggiornatoDa: currentUser.uid };
+  const crea = (w, ref, x, nota) => {
+    w.set(ref, { ...x, creatoIl: ts, creatoDa: currentUser.uid, stato: "prenotato" });
+    registra(w, "ordini", "Ordine caricato", descriviOrdine(x) + nota, ref.id);
+  };
+  const nota = (i) => (parti ? " · spedizione " + (i + 1) + " di 2, " + TIPI[parti[i][0]].nome : "");
+  // Corriere e numero scritti nel modulo valgono per la prima spedizione
+  const creaSeconda = (w) => crea(w, db.collection("ordini").doc(), { ...base, righe: parti[1][1], corriere: "", tracking: "" }, nota(1));
   if (!id) {
-    const batch = db.batch(), nuovo = db.collection("ordini").doc();
-    batch.set(nuovo, { ...base, creatoIl: ts, creatoDa: currentUser.uid, stato: "prenotato" });
-    registra(batch, "ordini", "Ordine caricato", descriviOrdine(dati), nuovo.id);
+    const batch = db.batch();
+    crea(batch, prima, base, nota(0));
+    if (parti) creaSeconda(batch);
     await batch.commit();
     return;
   }
-  const ref = db.collection("ordini").doc(id);
   await db.runTransaction(async (t) => {
-    const d = await t.get(ref);
+    const d = await t.get(prima);
     if (!d.exists || d.data().stato !== "prenotato") throw new Error("l'ordine è stato evaso o eliminato nel frattempo, non è più modificabile.");
-    t.update(ref, base);
-    const cambi = [...differenze(d.data(), dati, CAMPI_ORDINE), ...differenzeRighe(d.data().righe, dati.righe)];
-    registra(t, "ordini", "Ordine modificato", dati.cliente + " · " + (cambi.join("; ") || "nessun cambiamento"), id);
+    t.update(prima, base);
+    const cambi = [...differenze(d.data(), dati, CAMPI_ORDINE), ...differenzeRighe(d.data().righe, base.righe)];
+    registra(t, "ordini", "Ordine modificato", dati.cliente + " · " + (cambi.join("; ") || "nessun cambiamento") + nota(0), id);
+    if (parti) creaSeconda(t);
   });
 }
 async function eliminaOrdine(o) {

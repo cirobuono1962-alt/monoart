@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=12" />
+  <link rel="stylesheet" href="css/style.css?v=13" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -121,6 +121,10 @@
     <!-- MAGAZZINO -->
     <div id="tab-magazzino" class="tab-content">
       <div class="container">
+        <div id="scelta-magazzino" class="scelta-magazzino" role="group" aria-label="Magazzino">
+          <button type="button" data-tipo="monoporzioni" aria-pressed="true"><span>❄️ Monoporzioni</span><small>-18 °C</small></button>
+          <button type="button" data-tipo="lievitati" aria-pressed="false"><span>🥐 Lievitati</span><small>temperatura ambiente</small></button>
+        </div>
         <div class="barra-azioni">
           <button id="btn-pdf-magazzino" class="btn btn-secondario btn-piccolo">🖨️ PDF</button>
           <span>
@@ -128,6 +132,7 @@
             <button id="btn-nuovo-articolo" class="btn btn-accento btn-piccolo">+ Prodotto</button>
           </span>
         </div>
+        <button id="btn-sposta" class="btn btn-secondario btn-blocco nascosto" style="margin-bottom:12px">↔️ Sposta prodotti nell'altro magazzino</button>
         <button id="btn-copia-foto" class="btn btn-secondario btn-blocco nascosto" style="margin-bottom:12px">📷 Copia le foto da Faniart</button>
         <div class="toolbar">
           <input type="text" id="input-ricerca-art" placeholder="Cerca per nome o codice..." />
@@ -206,6 +211,7 @@
     <div class="modale">
       <h2 id="modale-titolo-ordine">Nuovo ordine cliente</h2>
       <form id="form-ordine">
+        <div id="ord-gemello" class="avviso nascosto"></div>
         <div class="campo" id="campo-cliente">
           <label for="ord-cliente">Cliente</label>
           <input type="text" id="ord-cliente" class="con-tenda" required placeholder="Scegli o scrivi il nome" autocomplete="off" role="combobox" aria-controls="ord-suggerimenti" aria-expanded="false" />
@@ -235,8 +241,9 @@
           <input type="text" id="ord-indirizzo" placeholder="Via, numero, città" />
           <button type="button" id="btn-ord-archivio" class="link-btn nascosto">👤 Salva il cliente in archivio</button>
         </div>
+        <div id="ord-misto" class="avviso nascosto" role="status"></div>
         <div class="riga-due nascosto" id="campo-spedizione">
-          <div class="campo"><label for="ord-corriere">Corriere (se lo sai già)</label><input type="text" id="ord-corriere" list="elenco-corrieri" autocomplete="off" /></div>
+          <div class="campo"><label for="ord-corriere" id="etichetta-corriere">Corriere</label><input type="text" id="ord-corriere" placeholder="Se lo sai già" list="elenco-corrieri" autocomplete="off" /></div>
           <div class="campo"><label for="ord-tracking">Numero di spedizione</label><input type="text" id="ord-tracking" autocomplete="off" /></div>
         </div>
         <datalist id="elenco-corrieri"><option value="BRT"></option><option value="GLS"></option><option value="DHL"></option><option value="UPS"></option><option value="FedEx"></option><option value="SDA"></option><option value="Poste Italiane"></option></datalist>
@@ -257,7 +264,7 @@
           <h3 class="sezione">Collo per il corriere</h3>
           <div id="ord-pallet" role="status"></div>
           <div class="campo riga-pedana"><label for="ord-pedana">Altezza pedana vuota (cm)</label><input type="number" id="ord-pedana" min="0" max="60" step="0.1" inputmode="decimal" /></div>
-          <div class="aiuto">8 scatole da 40×30×11 cm per strato. Il corriere ritira fino a 180 cm, pedana compresa: oltre, si passa a un altro pallet.</div>
+          <div class="aiuto">8 scatole da 40×30×11 cm per strato, sia per le monoporzioni sia per i lievitati. Il corriere ritira fino a 180 cm, pedana compresa: oltre, si passa a un altro pallet.</div>
           <button type="button" id="btn-cartello" class="btn btn-secondario btn-blocco" style="margin-top:12px">🖨️ Cartello per il pallet (PDF)</button>
           <button type="button" id="btn-mittente" class="link-btn nascosto">Cambia mittente</button>
         </div>
@@ -316,6 +323,13 @@
           <label for="art-nome">Nome</label>
           <input type="text" id="art-nome" required placeholder="Es. Sigaro" />
         </div>
+        <div class="campo">
+          <label for="art-tipo">Magazzino</label>
+          <select id="art-tipo">
+            <option value="monoporzioni">❄️ Monoporzioni (-18 °C)</option>
+            <option value="lievitati">🥐 Lievitati (temperatura ambiente)</option>
+          </select>
+        </div>
         <div class="riga-due">
           <div class="campo">
             <label for="art-codice">Codice</label>
@@ -356,6 +370,22 @@
     </div>
   </div>
 
+  <!-- MODALE SPOSTA PRODOTTI -->
+  <div id="modale-sposta" class="overlay nascosto">
+    <div class="modale">
+      <h2>Sposta prodotti</h2>
+      <form id="form-sposta">
+        <div class="campo"><label for="spo-da">Dal magazzino</label><select id="spo-da"><option value="monoporzioni">❄️ Monoporzioni (-18 °C)</option><option value="lievitati">🥐 Lievitati (temperatura ambiente)</option></select></div>
+        <p class="testo-secondario" style="margin-bottom:12px">Spunta i prodotti da spostare. Giacenze, scorte e ordini restano uguali.</p>
+        <div id="spo-lista"></div>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-sposta" class="btn btn-secondario">Chiudi</button>
+          <button type="submit" id="btn-salva-sposta" class="btn btn-accento">Sposta</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODALE COPIA FOTO -->
   <div id="modale-copia-foto" class="overlay nascosto">
     <div class="modale">
@@ -379,6 +409,7 @@
       <h2>Importa elenco prodotti</h2>
       <form id="form-import">
         <p class="testo-secondario" style="margin-bottom:10px">Una riga per prodotto, con i campi separati da punto e virgola (oppure incolla da Excel):<br /><b>nome; pezzi per scatola; scorta minima (in scatole); giacenza (in pezzi); codice; produci fino a (in scatole)</b><br />I <b>pezzi per scatola sono obbligatori</b>; gli altri campi sono facoltativi. I prodotti già presenti vengono saltati.</p>
+        <div class="campo"><label for="imp-tipo">In quale magazzino</label><select id="imp-tipo"><option value="monoporzioni">❄️ Monoporzioni (-18 °C)</option><option value="lievitati">🥐 Lievitati (temperatura ambiente)</option></select></div>
         <textarea id="imp-testo" placeholder="Sigaro; 10; 2; 35; S01; 6&#10;Pomodoro; 9; 2; 12; P01; 6"></textarea>
         <div id="imp-esito" class="riepilogo"></div>
         <div class="modale-azioni">
@@ -494,17 +525,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=12"></script>
-  <script src="js/dialoghi.js?v=12"></script>
-  <script src="js/dati.js?v=12"></script>
-  <script src="js/prova.js?v=12"></script>
-  <script src="js/avvio.js?v=12"></script>
-  <script src="js/auth.js?v=12"></script>
-  <script src="js/copia-foto.js?v=12"></script>
-  <script src="js/copia-dati.js?v=12"></script>
-  <script src="js/cartello.js?v=12"></script>
-  <script src="js/percorso.js?v=12"></script>
-  <script src="js/consegne.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
+  <script src="js/firebase-config.js?v=13"></script>
+  <script src="js/dialoghi.js?v=13"></script>
+  <script src="js/dati.js?v=13"></script>
+  <script src="js/prova.js?v=13"></script>
+  <script src="js/avvio.js?v=13"></script>
+  <script src="js/auth.js?v=13"></script>
+  <script src="js/copia-foto.js?v=13"></script>
+  <script src="js/copia-dati.js?v=13"></script>
+  <script src="js/cartello.js?v=13"></script>
+  <script src="js/percorso.js?v=13"></script>
+  <script src="js/consegne.js?v=13"></script>
+  <script src="js/app.js?v=13"></script>
 </body>
 </html>

@@ -24,16 +24,17 @@ const avvisa = (testo) => dialogo(testo, [["OK", "btn-primario", true]]);
 const chiedi = (testo, si = "Conferma", no = "Annulla") => dialogo(testo, [[no, "btn-secondario", false], [si, "btn-primario", true]]);
 const chiediPassword = (testo) => dialogo(testo, [["Annulla", "btn-secondario", ""], ["Salva", "btn-primario", true]], "password");
 
-// Chiede corriere e numero di spedizione. Annulla = null
-function chiediSpedizione(corriere, tracking, si) {
+// Chiede corriere e numero di spedizione. Annulla = null. etichetta: "Corriere refrigerato", "Corriere normale"
+function chiediSpedizione(corriere, tracking, si, etichetta) {
   return new Promise((ok) => {
     const o = document.createElement("div");
     o.className = "overlay dialogo";
     o.innerHTML = `<form class="modale" role="dialog" aria-modal="true" aria-label="Spedizione">
-      <div class="campo"><label for="sp-corriere">Corriere</label><input type="text" id="sp-corriere" list="elenco-corrieri" required autocomplete="off" /></div>
+      <div class="campo"><label for="sp-corriere"></label><input type="text" id="sp-corriere" list="elenco-corrieri" required autocomplete="off" /></div>
       <div class="campo"><label for="sp-tracking">Numero di spedizione (se ce l'hai già)</label><input type="text" id="sp-tracking" autocomplete="off" /></div>
       <div class="modale-azioni"><button type="button" class="btn btn-secondario">Annulla</button><button type="submit" class="btn btn-primario"></button></div></form>`;
     const c = o.querySelector("#sp-corriere"), t = o.querySelector("#sp-tracking");
+    o.querySelector("[for=sp-corriere]").textContent = etichetta;
     c.value = corriere || ""; t.value = tracking || "";
     o.querySelector("[type=submit]").textContent = si;
     o.querySelector("[type=button]").addEventListener("click", () => { o.remove(); ok(null); });
