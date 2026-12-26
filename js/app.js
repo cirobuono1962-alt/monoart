@@ -170,7 +170,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Righe con quantità (ordini clienti)
   function riga(a, disp, val) {
     const pz = perScatola(a);
-    return `<div class="riga-ordine" data-id="${esc(a.id)}" data-pz="${pz}" data-disp="${disp}" data-reale="${Number(a.quantita) || 0}" data-nome="${esc((a.nome || "").toLowerCase())}">
+    return `<div class="riga-ordine" data-id="${esc(a.id)}" data-tipo="${tipoDi(a)}" data-pz="${pz}" data-disp="${disp}" data-reale="${Number(a.quantita) || 0}" data-nome="${esc((a.nome || "").toLowerCase())}">
       ${thumb(a)}<div class="nome">${esc(a.nome)}<small>disponibili: ${disp} pz · ${pz} pz/scatola</small></div>
       <div class="qta-col"><div class="qta-riga"><input type="number" class="qty-input" min="0" step="1" inputmode="numeric" value="${val || ""}" placeholder="0" />
       <select class="unita-sel"><option value="pz">pz</option><option value="sc">scatole</option></select></div>
@@ -181,15 +181,27 @@ document.addEventListener("DOMContentLoaded", () => {
     const q = intPos(r.querySelector("input").value);
     return r.querySelector(".unita-sel").value === "sc" ? q * Number(r.dataset.pz) : q;
   }
-  function filtraRighe(contId, testo) {
-    const t = testo.trim().toLowerCase();
-    document.querySelectorAll("#" + contId + " .riga-ordine[data-id]").forEach((r) => r.classList.toggle("nascosto", !!t && !r.dataset.nome.includes(t)));
+  // Mostra solo i prodotti cercati e del magazzino scelto. Le quantità delle righe nascoste restano nell'ordine
+  function filtraRighe() {
+    const t = $("ord-cerca").value.trim().toLowerCase(), tipo = $("ord-tipo").value;
+    const righe = [...document.querySelectorAll("#ord-righe .riga-ordine[data-id]")];
+    righe.forEach((r) => r.classList.toggle("nascosto", (!!t && !r.dataset.nome.includes(t)) || (!!tipo && r.dataset.tipo !== tipo)));
     // Nasconde il titolo di un magazzino senza risultati
-    document.querySelectorAll("#" + contId + " .titolo-tipo").forEach((h) => {
+    document.querySelectorAll("#ord-righe .titolo-tipo").forEach((h) => {
       let x = h.nextElementSibling;
-      while (x?.classList.contains("nascosto")) x = x.nextElementSibling;
+      while (x?.matches(".riga-ordine.nascosto")) x = x.nextElementSibling;
       h.classList.toggle("nascosto", !x || x.classList.contains("titolo-tipo"));
     });
+    $("ord-nessuno").classList.toggle("nascosto", !righe.length || righe.some((r) => !r.classList.contains("nascosto")));
+    notaNascosti();
+  }
+  // Ricorda le quantità già scritte che il filtro sta nascondendo
+  function notaNascosti() {
+    const n = {};
+    document.querySelectorAll("#ord-righe .riga-ordine.nascosto[data-id]").forEach((r) => { const q = qtaPezzi(r); if (q) n[r.dataset.tipo] = (n[r.dataset.tipo] || 0) + q; });
+    const l = Object.entries(n).map(([t, q]) => TIPI[t].icona + " " + q + " pz di " + TIPI[t].nome.toLowerCase());
+    $("ord-nascosti").classList.toggle("nascosto", !l.length);
+    $("ord-nascosti").textContent = "Nell'ordine ci sono anche, non mostrati qui: " + l.join(", ") + ".";
   }
   function totaleRighe(contId, outId) {
     let tot = 0;
@@ -272,7 +284,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("ord-modalita").addEventListener("change", () => { aggiornaModalita(); aggiornaPallet(); });
   $("ord-righe").addEventListener("input", () => totaleRighe("ord-righe", "ord-totale"));
   $("ord-righe").addEventListener("change", () => totaleRighe("ord-righe", "ord-totale"));
-  $("ord-cerca").addEventListener("input", () => filtraRighe("ord-righe", $("ord-cerca").value));
+  ["ord-cerca", "ord-tipo"].forEach((id) => $(id).addEventListener("input", filtraRighe));
 
   function apriOrdine(id) {
     editOrd = id ? ordini.find((x) => x.id === id) : null;
@@ -296,7 +308,8 @@ document.addEventListener("DOMContentLoaded", () => {
     $("ord-corriere").value = o?.corriere || "";
     $("ord-pedana").value = pedanaDi(o);
     $("ord-tracking").value = o?.tracking || "";
-    $("ord-cerca").value = "";
+    $("ord-cerca").value = $("ord-tipo").value = "";
+    $("ord-tipo").classList.toggle("nascosto", !!altra); // una spedizione già divisa ha un magazzino solo
     aggiornaModalita();
     $("ord-note").value = o?.note || "";
     $("campo-cerca").classList.toggle("nascosto", bloccato);
@@ -306,7 +319,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const mio = o ? Number(o.righe?.[a.id]) || 0 : 0;
         return riga(a, (Number(a.quantita) || 0) - (p[a.id] || 0) + mio, mio);
       }) : '<div class="stato-vuoto">Non ci sono ancora prodotti nel Magazzino.</div>';
-    document.querySelectorAll("#form-ordine input, #form-ordine textarea, #form-ordine select").forEach((x) => { if (x.id !== "ord-cerca") x.disabled = bloccato; });
+    document.querySelectorAll("#form-ordine input, #form-ordine textarea, #form-ordine select").forEach((x) => { if (!["ord-cerca", "ord-tipo"].includes(x.id)) x.disabled = bloccato; });
+    filtraRighe();
     $("btn-salva-ordine").classList.toggle("nascosto", bloccato);
     $("btn-mittente").classList.toggle("nascosto", !w);
     const ex = $("ord-azioni-extra");

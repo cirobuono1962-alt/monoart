@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=13" />
+  <link rel="stylesheet" href="css/style.css?v=15" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -256,9 +256,18 @@
         </div>
         <div class="campo" id="campo-cerca">
           <label for="ord-cerca">Prodotti (quantità)</label>
-          <input type="text" id="ord-cerca" placeholder="Cerca prodotto..." />
+          <div class="cerca-prodotti">
+            <select id="ord-tipo" aria-label="Quali prodotti mostrare">
+              <option value="">Tutti i prodotti</option>
+              <option value="monoporzioni">❄️ Monoporzioni</option>
+              <option value="lievitati">🥐 Lievitati</option>
+            </select>
+            <input type="text" id="ord-cerca" placeholder="Cerca prodotto..." />
+          </div>
         </div>
         <div id="ord-righe"></div>
+        <p id="ord-nessuno" class="testo-secondario nascosto" style="margin-bottom:12px">Nessun prodotto trovato.</p>
+        <p id="ord-nascosti" class="avviso nascosto" role="status"></p>
         <div id="ord-totale" class="riepilogo"></div>
         <div id="campo-pallet" class="pannello-pallet nascosto">
           <h3 class="sezione">Collo per il corriere</h3>
@@ -525,17 +534,17 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=13"></script>
-  <script src="js/dialoghi.js?v=13"></script>
-  <script src="js/dati.js?v=13"></script>
-  <script src="js/prova.js?v=13"></script>
-  <script src="js/avvio.js?v=13"></script>
-  <script src="js/auth.js?v=13"></script>
-  <script src="js/copia-foto.js?v=13"></script>
-  <script src="js/copia-dati.js?v=13"></script>
-  <script src="js/cartello.js?v=13"></script>
-  <script src="js/percorso.js?v=13"></script>
-  <script src="js/consegne.js?v=13"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/firebase-config.js?v=15"></script>
+  <script src="js/dialoghi.js?v=15"></script>
+  <script src="js/dati.js?v=15"></script>
+  <script src="js/prova.js?v=15"></script>
+  <script src="js/avvio.js?v=15"></script>
+  <script src="js/auth.js?v=15"></script>
+  <script src="js/copia-foto.js?v=15"></script>
+  <script src="js/copia-dati.js?v=15"></script>
+  <script src="js/cartello.js?v=15"></script>
+  <script src="js/percorso.js?v=15"></script>
+  <script src="js/consegne.js?v=15"></script>
+  <script src="js/app.js?v=15"></script>
 </body>
 </html>

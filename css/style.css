@@ -227,3 +227,4 @@ a.btn { text-decoration: none; }
 .titolo-tipo.lievitati { color: #8c5414; }
 #spo-lista .thumb { width: 40px; height: 40px; }
 #ord-gemello .link-btn { margin-top: 6px; }
+.cerca-prodotti { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
