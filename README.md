@@ -28,6 +28,15 @@ Un ordine **con corriere** che contiene entrambi viene salvato come due spedizio
 
 Il **punto vendita** è un cliente come gli altri: nella sua scheda scegli il tipo "Punto vendita MonoArt".
 
+## Etichette delle scatole
+Etichetta 100×100 mm per la stampante Godex G500, una per scatola (`js/etichetta.js`).
+- L'**admin** compila la scheda in Magazzino > prodotto > **Etichetta**, oppure carica più schede con **Carica etichette da file** (JSON, abbinate per nome del prodotto). I valori nutrizionali si scrivono: l'app non li calcola.
+- Il laboratorio può stamparla solo dopo la spunta "Ho confrontato tutti i testi con l'originale". Ogni modifica ai testi toglie la spunta.
+- Dopo il carico della produzione l'app propone la stampa; si ristampa da "Ultimi carichi". Lotto = giorno di produzione (AAAAMMGG), scadenza = giorno di produzione + durata. Ogni stampa resta nel Registro.
+- Nei testi: MAIUSCOLO = grassetto (allergeni), `^` = coloranti con avvertenza.
+
+I testi stanno nel campo `etichetta` del prodotto. Le regole di Firebase non cambiano.
+
 ## Spedizioni con corriere
 Nell'ordine si sceglie **Spedizione con corriere**, con il giorno in cui parte il pacco. L'ordine resta fuori dal giro dell'autista ma conta per la produzione.
 Quando il pacco parte, admin o segreteria aprono l'ordine e toccano **Segna come spedito**: l'app chiede corriere e numero, e scala il magazzino.

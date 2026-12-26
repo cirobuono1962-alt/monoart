@@ -97,6 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="qta">${s.disponibili}<small>disponibili</small></div></div>`;
     }).join("") : `<div class="stato-vuoto">${miei.length ? "Nessun prodotto trovato." : "Nessun prodotto in " + TIPI[magazzino].nome + ".<br />Aggiungili con <b>+ Prodotto</b>, oppure spostali dall'altro magazzino con <b>Sposta prodotti</b>."}</div>`;
     $("btn-sposta").classList.toggle("nascosto", !isAdmin() || !articoli.length);
+    $("btn-importa-etichette").classList.toggle("nascosto", !isAdmin() || !articoli.length);
     $("btn-copia-foto").classList.toggle("nascosto", MODALITA_PROVA || !isAdmin() || magazzino !== "monoporzioni" || !miei.some((a) => !a.foto));
     $("riepilogo-articoli").textContent = `${pezzi} pezzi in magazzino` + (altrove ? ` · ${altrove} ${altrove === 1 ? "trovato" : "trovati"} in ${TIPI[altro].nome}` : "");
   }
@@ -474,6 +475,11 @@ document.addEventListener("DOMContentLoaded", () => {
     const ex = $("art-azioni-extra");
     ex.innerHTML = "";
     if (a && isAdmin()) {
+      const e = document.createElement("button");
+      e.type = "button"; e.className = "btn btn-secondario btn-blocco"; e.style.marginTop = "10px";
+      e.textContent = "🏷️ Etichetta" + (!a.etichetta ? ": da compilare" : etichettaPronta(a) ? "" : ": da controllare");
+      e.addEventListener("click", () => { chiudiArticolo(); apriEtichetta(a); });
+      ex.appendChild(e);
       const d = document.createElement("button");
       d.type = "button"; d.className = "btn btn-pericolo btn-blocco"; d.style.marginTop = "10px"; d.textContent = "Elimina prodotto";
       d.addEventListener("click", async () => {
@@ -488,6 +494,71 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-nuovo-articolo").addEventListener("click", () => apriArticolo(null));
   $("btn-annulla-articolo").addEventListener("click", chiudiArticolo);
   $("modale-articolo").addEventListener("click", (e) => { if (e.target === $("modale-articolo")) chiudiArticolo(); });
+
+  // ---------- Etichetta del prodotto (solo admin) ----------
+  let editEti = null;
+  const campiEti = Object.keys(CAMPI_ETICHETTA);
+  function apriEtichetta(a) {
+    editEti = a;
+    // Ditta e indirizzo sono uguali per tutti: propone quelli già scritti altrove
+    const altra = articoli.find((x) => x.etichetta?.ditta)?.etichetta;
+    const e = a.etichetta || { titolo: a.nome.toUpperCase(), ditta: altra?.ditta, indirizzo: altra?.indirizzo };
+    $("titolo-etichetta").textContent = "Etichetta di " + a.nome;
+    campiEti.forEach((k) => { $("eti-" + k).value = e[k] || (k === "unita" ? "giorni" : ""); });
+    $("eti-controllata").checked = etichettaPronta(a);
+    $("modale-etichetta").classList.remove("nascosto");
+  }
+  const chiudiEtichetta = () => $("modale-etichetta").classList.add("nascosto");
+  const etichettaScritta = () => pulisciEtichetta(Object.fromEntries(campiEti.map((k) => [k, $("eti-" + k).value])));
+  $("btn-annulla-etichetta").addEventListener("click", chiudiEtichetta);
+  // Un testo cambiato va ricontrollato
+  $("form-etichetta").addEventListener("input", (e) => { if (e.target.id !== "eti-controllata") $("eti-controllata").checked = false; });
+  $("btn-prova-etichetta").addEventListener("click", async () => {
+    const e = etichettaScritta(), errore = erroreEtichetta(e), b = $("btn-prova-etichetta");
+    if (errore) { avvisa(errore); return; }
+    b.disabled = true;
+    try {
+      const JsPDF = await preparaPdf(), dati = { giorno: oggiISO(), prova: true };
+      const pt = disegnaEtichetta(new JsPDF({ format: [LATO_ETICHETTA, LATO_ETICHETTA] }), e, dati);
+      if (pt < MINIMO_PT) await avvisa("Il testo è lungo: per farlo entrare i caratteri scendono sotto l'altezza minima di 1,2 mm. Accorcia qualche testo.");
+      await esportaPdf(creaEtichette(JsPDF, [{ e, copie: 1, ...dati }]), "prova-etichetta.pdf");
+    } catch (err) { avvisa("Errore: " + err.message); }
+    b.disabled = false;
+  });
+  $("form-etichetta").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    if (!isAdmin()) return;
+    const e = etichettaScritta(), errore = erroreEtichetta(e), b = $("btn-salva-etichetta");
+    if (errore) { avvisa(errore); return; }
+    b.disabled = true;
+    try { await salvaEtichette([{ a: editEti, e: { ...e, controllata: $("eti-controllata").checked } }], "Etichetta salvata"); chiudiEtichetta(); }
+    catch (err) { avvisa("Errore nel salvataggio: " + err.message); }
+    b.disabled = false;
+  });
+
+  // Carica da file le etichette di uno o più prodotti. Restano da controllare prima che il laboratorio le stampi
+  $("btn-importa-etichette").addEventListener("click", () => { $("file-etichette").value = ""; $("file-etichette").click(); });
+  $("file-etichette").addEventListener("change", async () => {
+    const f = $("file-etichette").files[0];
+    if (!f || !isAdmin()) return;
+    try {
+      let lette;
+      try { lette = JSON.parse(await f.text()).etichette; } catch { lette = null; }
+      if (!Array.isArray(lette) || !lette.length) { avvisa("Questo file non contiene etichette di MonoArt."); return; }
+      const voci = new Map(), problemi = [];
+      lette.forEach((x) => {
+        const nome = String(x?.prodotto || ""), a = articoli.find((y) => chiaveNome(y.nome) === chiaveNome(nome)), e = pulisciEtichetta(x), errore = erroreEtichetta(e);
+        if (!a) problemi.push("• " + (nome || "(senza nome)") + ": in Magazzino non c'è un prodotto con questo nome");
+        else if (errore) problemi.push("• " + nome + ": " + errore);
+        else voci.set(a.id, { a, e: { ...e, controllata: false } });
+      });
+      const l = [...voci.values()], no = problemi.length ? "\n\nNon carico:\n" + problemi.join("\n") : "";
+      if (!l.length) { avvisa("Non ho caricato nulla." + no); return; }
+      if (!await chiedi("Carico le etichette di:\n" + l.map(({ a }) => "• " + a.nome + (a.etichetta ? " (sostituisce quella di adesso)" : "")).join("\n") + no, "Carica")) return;
+      await salvaEtichette(l, "Etichetta caricata da file");
+      avvisa("Etichette caricate: " + l.length + ".\nOra apri il prodotto, tocca Etichetta, stampa una prova e confrontala con l'originale. Il laboratorio la vede solo dopo la tua spunta.");
+    } catch (err) { avvisa("Errore: " + err.message); }
+  });
 
   // ---- Controllo doppioni: stesso nome o stessa foto ----
   const chiaveNome = (s) => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -721,22 +792,67 @@ document.addEventListener("DOMContentLoaded", () => {
     const inviata = bozza, note = $("prod-note").value.trim();
     bozza = {}; $("prod-note").value = "";
     renderProduzione();
-    try { await registraCarico(righe, note); }
-    catch (err) { bozza = { ...inviata, ...bozza }; $("prod-note").value = $("prod-note").value || note; avvisa("Carico non salvato: " + err.message); }
+    try {
+      await registraCarico(righe, note);
+      if (conEtichetta(righe).length && await chiedi("Carico salvato. Stampo le etichette delle scatole?", "🖨️ Sì, etichette", "No")) apriStampa({ data: oggiISO(), righe });
+    } catch (err) { bozza = { ...inviata, ...bozza }; $("prod-note").value = $("prod-note").value || note; avvisa("Carico non salvato: " + err.message); }
     renderProduzione();
+  });
+
+  // ---- Etichette di un carico: una per scatola, con lotto e scadenza dal giorno di produzione ----
+  const conEtichetta = (righe) => Object.keys(righe || {}).map((id) => articoli.find((a) => a.id === id)).filter(etichettaPronta);
+  let stampa = [];
+  function apriStampa(c) {
+    stampa = conEtichetta(c.righe);
+    const senza = Object.entries(c.righe).filter(([id]) => !stampa.some((a) => a.id === id)).map(([, r]) => r.n);
+    $("ste-giorno").value = c.data; $("ste-giorno").max = oggiISO();
+    $("ste-righe").innerHTML = stampa.map((a) => {
+      const r = c.righe[a.id];
+      return `<div class="riga-ordine" data-id="${esc(a.id)}">${thumb(a)}<div class="nome">${esc(a.nome)}<small></small></div>
+        <div class="qta-col"><small>Etichette</small><input type="number" class="qty-input" min="0" max="500" step="1" inputmode="numeric" value="${Math.ceil(Number(r.pz) / Math.max(1, Number(r.p) || 1))}" aria-label="Etichette di ${esc(a.nome)}" /></div></div>`;
+    }).join("");
+    $("ste-senza").classList.toggle("nascosto", !senza.length);
+    $("ste-senza").textContent = "Senza etichetta pronta: " + senza.join(", ") + ".";
+    aggiornaStampa();
+    $("modale-stampa-eti").classList.remove("nascosto");
+  }
+  function aggiornaStampa() {
+    const g = $("ste-giorno").value;
+    $("ste-lotto").textContent = g ? "Lotto L " + lottoDi(g) : "Scegli il giorno di produzione.";
+    stampa.forEach((a, i) => { $("ste-righe").children[i].querySelector(".nome small").textContent = g ? "scade il " + formattaData(scadenzaDi(g, a.etichetta.durata, a.etichetta.unita)) : ""; });
+  }
+  $("ste-giorno").addEventListener("input", aggiornaStampa);
+  const chiudiStampa = () => $("modale-stampa-eti").classList.add("nascosto");
+  $("btn-annulla-stampa-eti").addEventListener("click", chiudiStampa);
+  $("form-stampa-eti").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!puoProdurre()) return;
+    const giorno = $("ste-giorno").value, b = $("btn-stampa-eti");
+    const voci = stampa.map((a, i) => ({ a, e: a.etichetta, giorno, copie: intPos($("ste-righe").children[i].querySelector("input").value), scadenza: scadenzaDi(giorno, a.etichetta.durata, a.etichetta.unita) })).filter((v) => v.copie);
+    if (!voci.length) { avvisa("Scrivi quante etichette stampare."); return; }
+    b.disabled = true;
+    try {
+      const doc = creaEtichette(await preparaPdf(), voci);
+      await registraStampa(voci, giorno);
+      chiudiStampa();
+      await esportaPdf(doc, "etichette-" + lottoDi(giorno) + ".pdf");
+    } catch (err) { avvisa("Etichette non preparate: " + err.message); }
+    b.disabled = false;
   });
 
   function renderCarichi() {
     $("lista-carichi").innerHTML = carichi.length ? carichi.map((c) => {
       const righe = Object.values(c.righe || {}), pz = righe.reduce((n, r) => n + Number(r.pz), 0);
       return `<div class="card" data-id="${esc(c.id)}"><div class="info"><div class="titolo">${righe.map((r) => Number(r.pz) + "× " + esc(r.n)).join(", ")}</div>
-        <div class="dettagli">${formattaData(c.data)}${c.operatore ? " · " + esc(c.operatore) : ""}${c.note ? " · " + esc(c.note) : ""}</div></div>
+        <div class="dettagli">${formattaData(c.data)}${c.operatore ? " · " + esc(c.operatore) : ""}${c.note ? " · " + esc(c.note) : ""}</div>${conEtichetta(c.righe).length ? '<button type="button" class="btn btn-secondario btn-piccolo" data-etichette style="margin-top:8px">🏷️ Etichette</button>' : ""}</div>
         <div class="qta">${pz}<small>pezzi</small></div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun carico registrato.</div>';
   }
   $("lista-carichi").addEventListener("click", async (e) => {
     const card = e.target.closest(".card"), c = card && carichi.find((x) => x.id === card.dataset.id);
-    if (!c || !isAdmin()) return;
+    if (!c) return;
+    if (e.target.closest("[data-etichette]")) { apriStampa(c); return; }
+    if (!isAdmin()) return;
     if (!await chiedi("Annullare questo carico del " + formattaData(c.data) + "?\nI pezzi vengono tolti dal magazzino.", "Annulla il carico", "Lascia com'è")) return;
     try { await annullaCarico(c, esistenti()); } catch (err) { avvisa("Errore: " + err.message); }
   });
@@ -1060,7 +1176,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ---------- Render complessivo e autenticazione ----------
-  function renderTutto() { giro.aggiornaOrdini(); renderMagazzino(); renderOrdini(); renderProduzione(); }
+  function renderTutto() { giro.aggiornaOrdini(); renderMagazzino(); renderOrdini(); renderProduzione(); renderCarichi(); }
 
   if (MODALITA_PROVA) {
     $("barra-prova").classList.remove("nascosto");

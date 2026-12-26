@@ -84,6 +84,8 @@ function creaFirebaseProva() {
     ["Pomodoro", 9, 60, 2, 6], ["Sigaro", 10, 34, 2, 6], ["Tiramisù", 9, 81, 2, 7], ["Tre cioccolati", 8, 40, 2, 5],
     ["Croissant", 12, 60, 2, 6, "lievitati"], ["Panettone", 6, 15, 2, 5, "lievitati"], ["Veneziana", 10, 40, 1, 4, "lievitati"]]
     .forEach(([nome, p, q, min, ob, tipo], i) => metti("articoli", "p" + i, { nome, ...(tipo ? { tipo } : {}), codice: "MA" + String(i + 1).padStart(2, "0"), perScatola: p, quantita: q, scortaMinima: min * p, scortaObiettivo: ob * p, foto: null, note: "" }));
+  coll("articoli").get("p3").etichetta = { titolo: "PISTACCHIO (ESEMPIO)", ingredienti: "Crema di esempio [LATTE intero, Zucchero, Tuorlo d'UOVO], Pasta di PISTACCHI, Colorante [E102^]", avvertenza: "Può influire negativamente sull'attività e l'attenzione dei bambini",
+    tracce: "Arachidi", imballaggio: "", conservazione: "Conservare a -18°C.", quantita: "80g", durata: "90", unita: "giorni", kj: "1000", kcal: "240", grassi: "10", saturi: "5", carboidrati: "30", zuccheri: "20", proteine: "4", sale: "0,2", ditta: "DITTA DI ESEMPIO", indirizzo: "Via Esempio 1 - 00000 - Città (XX)", controllata: true };
   [["Punto vendita MonoArt", "puntovendita", "Via Roma 1", 45.4064, 11.8768, "07:30", "09:30"], ["Bar Centrale", "cliente", "Via Venezia 40", 45.4133, 11.9002, "", ""],
     ["Ristorante Al Ponte", "cliente", "Via Chiesanuova 80", 45.4152, 11.8402, "09:00", "12:00"], ["Hotel Aurora", "cliente", "Via Guizza 120", 45.3712, 11.8815, "", ""]]
     .forEach(([nome, tipo, via, lat, lon, da, a], i) => metti("clienti", "c" + i, { nome, tipo, via, citta: "Padova", cap: "35100", prov: "PD", telefono: "", note: "", da, a, sosta: null, lat, lon }));

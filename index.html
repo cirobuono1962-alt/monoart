@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=13" />
+  <link rel="stylesheet" href="css/style.css?v=14" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -133,6 +133,8 @@
           </span>
         </div>
         <button id="btn-sposta" class="btn btn-secondario btn-blocco nascosto" style="margin-bottom:12px">↔️ Sposta prodotti nell'altro magazzino</button>
+        <button id="btn-importa-etichette" class="btn btn-secondario btn-blocco nascosto" style="margin-bottom:12px">🏷️ Carica etichette da file</button>
+        <input type="file" id="file-etichette" accept=".json,application/json" class="nascosto" aria-label="File delle etichette" />
         <button id="btn-copia-foto" class="btn btn-secondario btn-blocco nascosto" style="margin-bottom:12px">📷 Copia le foto da Faniart</button>
         <div class="toolbar">
           <input type="text" id="input-ricerca-art" placeholder="Cerca per nome o codice..." />
@@ -370,6 +372,56 @@
     </div>
   </div>
 
+  <!-- MODALE ETICHETTA DEL PRODOTTO -->
+  <div id="modale-etichetta" class="overlay nascosto">
+    <div class="modale">
+      <h2 id="titolo-etichetta">Etichetta</h2>
+      <form id="form-etichetta">
+        <div class="campo"><label for="eti-titolo">Nome sull'etichetta</label><input type="text" id="eti-titolo" autocomplete="off" required /></div>
+        <div class="campo"><label for="eti-ingredienti">Ingredienti</label><textarea id="eti-ingredienti" required rows="10"></textarea></div>
+        <p class="aiuto" style="margin:-8px 0 14px">Scrivi gli allergeni in MAIUSCOLO: escono in grassetto. Metti ^ dopo i coloranti che richiedono l'avvertenza (es. E102^).</p>
+        <div class="campo"><label for="eti-avvertenza">Avvertenza per i coloranti con ^</label><input type="text" id="eti-avvertenza" autocomplete="off"  /></div>
+        <div class="campo"><label for="eti-tracce">Può contenere</label><input type="text" id="eti-tracce" autocomplete="off"  /></div>
+        <div class="campo"><label for="eti-imballaggio">Imballaggio e raccolta differenziata</label><textarea id="eti-imballaggio" rows="3"></textarea></div>
+        <div class="campo"><label for="eti-conservazione">Conservazione</label><textarea id="eti-conservazione" required rows="3"></textarea></div>
+        <div class="riga-due"><div class="campo"><label for="eti-durata">Scade dopo</label><input type="text" id="eti-durata" autocomplete="off" required inputmode="numeric" /></div><div class="campo"><label for="eti-unita">Giorni o mesi</label><select id="eti-unita"><option value="giorni">giorni</option><option value="mesi">mesi</option></select></div></div>
+        <div class="campo"><label for="eti-quantita">Quantità (es. 84g)</label><input type="text" id="eti-quantita" autocomplete="off" required /></div>
+        <h3 class="sezione">Valori nutrizionali per 100 g</h3>
+        <div class="riga-due"><div class="campo"><label for="eti-kj">Energia (kJ)</label><input type="text" id="eti-kj" autocomplete="off" required inputmode="decimal" /></div><div class="campo"><label for="eti-kcal">Energia (kcal)</label><input type="text" id="eti-kcal" autocomplete="off" required inputmode="decimal" /></div></div>
+        <div class="riga-due"><div class="campo"><label for="eti-grassi">Grassi (g)</label><input type="text" id="eti-grassi" autocomplete="off" required inputmode="decimal" /></div><div class="campo"><label for="eti-saturi">di cui saturi (g)</label><input type="text" id="eti-saturi" autocomplete="off" required inputmode="decimal" /></div></div>
+        <div class="riga-due"><div class="campo"><label for="eti-carboidrati">Carboidrati (g)</label><input type="text" id="eti-carboidrati" autocomplete="off" required inputmode="decimal" /></div><div class="campo"><label for="eti-zuccheri">di cui zuccheri (g)</label><input type="text" id="eti-zuccheri" autocomplete="off" required inputmode="decimal" /></div></div>
+        <div class="riga-due"><div class="campo"><label for="eti-proteine">Proteine (g)</label><input type="text" id="eti-proteine" autocomplete="off" required inputmode="decimal" /></div><div class="campo"><label for="eti-sale">Sale (g)</label><input type="text" id="eti-sale" autocomplete="off" required inputmode="decimal" /></div></div>
+        <h3 class="sezione">Ditta</h3>
+        <div class="campo"><label for="eti-ditta">Nome della ditta</label><input type="text" id="eti-ditta" autocomplete="off" required /></div>
+        <div class="campo"><label for="eti-indirizzo">Indirizzo</label><input type="text" id="eti-indirizzo" autocomplete="off" required /></div>
+        <button type="button" id="btn-prova-etichetta" class="btn btn-secondario btn-blocco" style="margin-bottom:14px">🖨️ Stampa una prova</button>
+        <label class="spunta"><input type="checkbox" id="eti-controllata" /> Ho confrontato tutti i testi con l'originale: il laboratorio può stamparla</label>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-etichetta" class="btn btn-secondario">Chiudi</button>
+          <button type="submit" id="btn-salva-etichetta" class="btn btn-accento">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODALE STAMPA ETICHETTE -->
+  <div id="modale-stampa-eti" class="overlay nascosto">
+    <div class="modale">
+      <h2>Stampa etichette</h2>
+      <form id="form-stampa-eti">
+        <div class="campo"><label for="ste-giorno">Giorno di produzione</label><input type="date" id="ste-giorno" required /></div>
+        <p id="ste-lotto" class="testo-secondario" style="margin-bottom:12px" role="status"></p>
+        <div id="ste-righe"></div>
+        <p id="ste-senza" class="avviso nascosto"></p>
+        <p class="aiuto">Una etichetta per scatola. Scegli la stampante Godex, carta 100×100 mm, scala 100%.</p>
+        <div class="modale-azioni">
+          <button type="button" id="btn-annulla-stampa-eti" class="btn btn-secondario">Chiudi</button>
+          <button type="submit" id="btn-stampa-eti" class="btn btn-accento">🖨️ Stampa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODALE SPOSTA PRODOTTI -->
   <div id="modale-sposta" class="overlay nascosto">
     <div class="modale">
@@ -525,17 +577,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=13"></script>
-  <script src="js/dialoghi.js?v=13"></script>
-  <script src="js/dati.js?v=13"></script>
-  <script src="js/prova.js?v=13"></script>
-  <script src="js/avvio.js?v=13"></script>
-  <script src="js/auth.js?v=13"></script>
-  <script src="js/copia-foto.js?v=13"></script>
-  <script src="js/copia-dati.js?v=13"></script>
-  <script src="js/cartello.js?v=13"></script>
-  <script src="js/percorso.js?v=13"></script>
-  <script src="js/consegne.js?v=13"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/firebase-config.js?v=14"></script>
+  <script src="js/dialoghi.js?v=14"></script>
+  <script src="js/dati.js?v=14"></script>
+  <script src="js/prova.js?v=14"></script>
+  <script src="js/avvio.js?v=14"></script>
+  <script src="js/auth.js?v=14"></script>
+  <script src="js/copia-foto.js?v=14"></script>
+  <script src="js/copia-dati.js?v=14"></script>
+  <script src="js/cartello.js?v=14"></script>
+  <script src="js/etichetta.js?v=14"></script>
+  <script src="js/percorso.js?v=14"></script>
+  <script src="js/consegne.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>
