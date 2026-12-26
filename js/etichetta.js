@@ -112,6 +112,14 @@ function paragrafo(doc, parole, x, y, largo, pt, giustifica) {
   return righe.length * passo;
 }
 
+// Il marchio MonoArt come contorno, così resta netto a ogni misura. Nero su bianco e senza fondo:
+// dentro il riquadro pieno le linee sottili sarebbero più strette di un punto della stampante
+const MARCHIO = { largo: 853, alto: 779, punti: "151,0 185,64 101,395 0,779 122,779 106,715 98,669 95,638 95,581 97,559 105,515 205,102 207,104 251,273 304,457 315,500 325,550 331,611 330,663 322,728 310,779 488,779 474,735 458,659 454,624 454,586 456,563 467,495 494,375 536,201 569,74 603,215 628,310 629,322 625,335 608,354 561,387 544,403 533,417 526,429 518,450 514,468 513,485 553,453 592,431 628,420 644,419 648,421 655,430 686,571 697,637 696,664 687,708 676,743 659,779 853,779 672,53 673,48 699,0 553,0 498,222 434,468 428,473 424,473 420,470 416,459 294,0" };
+function disegnaMarchio(doc, destra, y, alto) {
+  const s = alto / MARCHIO.alto, p = MARCHIO.punti.split(" ").map((x) => x.split(",").map(Number));
+  doc.lines(p.slice(1).map(([a, b], i) => [a - p[i][0], b - p[i][1]]), destra - MARCHIO.largo * s + p[0][0] * s, y + p[0][1] * s, [s, s], "F", true);
+}
+
 // dati: { giorno: "2026-12-22", prova: true/false }. Restituisce la grandezza usata per gli ingredienti (in punti)
 function disegnaEtichetta(doc, e, { giorno, prova }) {
   const t = Object.fromEntries(Object.entries(e).map(([k, v]) => [k, typeof v === "string" ? testoPdf(v) : v]));
@@ -125,8 +133,7 @@ function disegnaEtichetta(doc, e, { giorno, prova }) {
   doc.setFont("helvetica", "bold"); doc.setFontSize(pt);
   while (pt > 7 && doc.getTextWidth(t.titolo) > largo - 10) doc.setFontSize(--pt);
   doc.text(t.titolo, sx, 7, { horizontalScale: 1 });
-  doc.rect(dx - 6.5, 2, 6.5, 6.5, "F");
-  doc.setTextColor(255); doc.setFont("times", "bolditalic"); doc.setFontSize(14); doc.text("M", dx - 3.25, 6.9, { align: "center", horizontalScale: 1 }); doc.setTextColor(0);
+  disegnaMarchio(doc, dx, 1.8, 6.6);
   linea(9.3, 0.6);
 
   // La parte bassa ha altezza fissa: gli ingredienti prendono la grandezza più alta che entra nel resto
