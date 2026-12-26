@@ -77,10 +77,10 @@ async function creaOperatore({ nome, email, password, ruolo }) {
   await app2.auth().signOut();
 }
 async function modificaOperatore(u, dati) {
-  const batch = db.batch(), leggibile = (x) => ({ nome: x.nome, ruolo: RUOLI[x.ruolo] });
+  const batch = db.batch(), leggibile = (x) => ({ nome: x.nome, email: x.email, ruolo: RUOLI[x.ruolo] });
   batch.update(db.collection("utenti").doc(u.id), dati);
   const azione = !("attivo" in dati) ? "Operatore modificato" : dati.attivo ? "Accesso riattivato" : "Accesso bloccato";
-  registra(batch, "operatori", azione, [u.nome || u.email, ...("attivo" in dati ? [] : differenze(leggibile(u), leggibile(dati), { nome: "Nome", ruolo: "Ruolo" }))].join(" · "), u.id);
+  registra(batch, "operatori", azione, [u.nome || u.email, ...("attivo" in dati ? [] : differenze(leggibile(u), leggibile({ ...u, ...dati }), { nome: "Nome", email: "Email", ruolo: "Ruolo" }))].join(" · "), u.id);
   await batch.commit();
 }
 
