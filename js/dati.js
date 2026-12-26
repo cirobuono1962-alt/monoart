@@ -119,10 +119,11 @@ const testoSpedizione = (o) => (o.modalita === "spedizione" ? [o.corriere, o.tra
 // ---- Pallet per il corriere ----
 // Il corriere ritira fino a 180 cm, pedana compresa
 const PALLET = { base: "120×80", altezzaMax: 180, pedana: 15 };
-// Scatole di ogni magazzino (cm) e quante ne stanno in uno strato di 120x80: 40x30 = 8, 24x24 = 5 per 3 file
+// Come si impila ogni magazzino su 120x80 (cm). Monoporzioni: strati da 8 scatole 40x30x11.
+// Lievitati: le scatole 24x24x17 vanno dentro scatoloni 120x80 alti 80, quindi uno "strato" è uno scatolone
 const SCATOLE = {
-  monoporzioni: { misure: "40×30×11", altezza: 11, perStrato: 8 },
-  lievitati: { misure: "24×24×17", altezza: 17, perStrato: 15 }
+  monoporzioni: { misure: "40×30×11", altezza: 11, perStrato: 8, strato: ["strato", "strati"] },
+  lievitati: { misure: "24×24×17", altezza: 80, perStrato: 48, maxStrati: 2, strato: ["scatolone", "scatoloni"] }
 };
 const cm = (n) => String(Math.round(n * 10) / 10).replace(".", ",") + " cm";
 const pedanaDi = (o) => (o?.pedanaCm == null ? PALLET.pedana : Number(o.pedanaCm));
@@ -136,8 +137,8 @@ function scatoleOrdine(righe, articoli) {
 }
 // Riempie un pallet fino all'altezza massima, poi passa al successivo. altezza = strati + pedana
 function calcolaPallet(scatole, pedana, tipo) {
-  const { altezza, perStrato } = SCATOLE[tipo];
-  const maxStrati = Math.max(1, Math.floor((PALLET.altezzaMax - pedana) / altezza)), out = [];
+  const { altezza, perStrato, maxStrati: limite = Infinity } = SCATOLE[tipo];
+  const maxStrati = Math.max(1, Math.min(limite, Math.floor((PALLET.altezzaMax - pedana) / altezza))), out = [];
   for (let resto = scatole; resto > 0;) {
     const n = Math.min(resto, maxStrati * perStrato), strati = Math.ceil(n / perStrato);
     out.push({ scatole: n, strati, altezza: strati * altezza + pedana });

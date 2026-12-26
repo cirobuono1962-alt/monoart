@@ -241,7 +241,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const suoi = l.filter((p) => p.tipo === t);
         return `<p class="testo-secondario">${badgeTipo(t)} ${scatoleTesto(suoi.reduce((n, p) => n + p.scatole, 0))} · ${suoi.length} pallet ${PALLET.base} cm</p>` + suoi.map((p) => {
         const ultimo = p.scatole % SCATOLE[t].perStrato;
-        return `<div class="pallet"><div>${p.di > 1 ? "<b>Pallet " + p.num + "</b> · " : ""}${scatoleTesto(p.scatole)}, ${p.strati} ${p.strati === 1 ? "strato" : "strati"}${ultimo ? " (l'ultimo con " + ultimo + ")" : ""}</div><strong>${cm(p.altezza)}<small>altezza totale</small></strong></div>`;
+        return `<div class="pallet"><div>${p.di > 1 ? "<b>Pallet " + p.num + "</b> · " : ""}${scatoleTesto(p.scatole)}, ${p.strati} ${SCATOLE[t].strato[p.strati === 1 ? 0 : 1]}${ultimo ? " (l'ultimo con " + ultimo + ")" : ""}</div><strong>${cm(p.altezza)}<small>altezza totale</small></strong></div>`;
       }).join("");
     }).join("");
   }
