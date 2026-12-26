@@ -117,8 +117,13 @@ const modalitaDi = (o) => MODALITA[o.modalita] || MODALITA.ritiro;
 const testoSpedizione = (o) => (o.modalita === "spedizione" ? [o.corriere, o.tracking ? "n. " + o.tracking : ""].filter(Boolean).join(" · ") : "");
 
 // ---- Pallet per il corriere ----
-// Scatole 40x30 cm alte 11: su un pallet 120x80 ce ne stanno 8 per strato. Il corriere ritira fino a 180 cm, pedana compresa
-const PALLET = { base: "120×80", perStrato: 8, altezzaScatola: 11, altezzaMax: 180, pedana: 15 };
+// Il corriere ritira fino a 180 cm, pedana compresa
+const PALLET = { base: "120×80", altezzaMax: 180, pedana: 15 };
+// Scatole di ogni magazzino (cm) e quante ne stanno in uno strato di 120x80: 40x30 = 8, 24x24 = 5 per 3 file
+const SCATOLE = {
+  monoporzioni: { misure: "40×30×11", altezza: 11, perStrato: 8 },
+  lievitati: { misure: "24×24×17", altezza: 17, perStrato: 15 }
+};
 const cm = (n) => String(Math.round(n * 10) / 10).replace(".", ",") + " cm";
 const pedanaDi = (o) => (o?.pedanaCm == null ? PALLET.pedana : Number(o.pedanaCm));
 
@@ -130,18 +135,19 @@ function scatoleOrdine(righe, articoli) {
   }, 0);
 }
 // Riempie un pallet fino all'altezza massima, poi passa al successivo. altezza = strati + pedana
-function calcolaPallet(scatole, pedana) {
-  const maxStrati = Math.max(1, Math.floor((PALLET.altezzaMax - pedana) / PALLET.altezzaScatola)), out = [];
+function calcolaPallet(scatole, pedana, tipo) {
+  const { altezza, perStrato } = SCATOLE[tipo];
+  const maxStrati = Math.max(1, Math.floor((PALLET.altezzaMax - pedana) / altezza)), out = [];
   for (let resto = scatole; resto > 0;) {
-    const n = Math.min(resto, maxStrati * PALLET.perStrato), strati = Math.ceil(n / PALLET.perStrato);
-    out.push({ scatole: n, strati, altezza: strati * PALLET.altezzaScatola + pedana });
+    const n = Math.min(resto, maxStrati * perStrato), strati = Math.ceil(n / perStrato);
+    out.push({ scatole: n, strati, altezza: strati * altezza + pedana });
     resto -= n;
   }
   return out;
 }
 // I due magazzini non viaggiano insieme: ognuno ha i suoi pallet, numerati a parte
 const palletPerTipo = (righe, articoli, pedana) => dividiRighe(righe, articoli).flatMap(([tipo, r]) =>
-  calcolaPallet(scatoleOrdine(r, articoli), pedana).map((p, i, l) => ({ ...p, tipo, num: i + 1, di: l.length })));
+  calcolaPallet(scatoleOrdine(r, articoli), pedana, tipo).map((p, i, l) => ({ ...p, tipo, num: i + 1, di: l.length })));
 const testoPallet = (l) => (l.length ? l.length + " pallet " + PALLET.base + ", " + (l.length > 1 ? "altezze " : "altezza ") + l.map((p) => cm(p.altezza)).join(" + ") : "");
 
 // ---- Prodotti ----
