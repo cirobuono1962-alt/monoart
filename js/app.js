@@ -756,23 +756,63 @@ document.addEventListener("DOMContentLoaded", () => {
     el.textContent = !d ? "Nessuna copia scaricata finora." : g === null ? "" : "Ultima copia: " + new Date(d.quando.toMillis()).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) + (g > 7 ? " (" + g + " giorni fa: è ora di farne un'altra)" : "") + ".";
     el.style.color = !d || g > 7 ? "var(--errore)" : "";
   }
+  // Prepara e scarica il file. Restituisce il riepilogo, le righe di registro contenute e il nome del file
+  async function scaricaCopia() {
+    if (!window.XLSX) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
+    if (!window.JSZip) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
+    const c = await creaCopiaDati(), url = URL.createObjectURL(c.blob), a = document.createElement("a"), file = "copia-monoart-" + oggiISO() + ".zip";
+    a.href = url; a.download = file;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const testo = c.prodotti + " prodotti, " + c.ordini + " ordini, " + c.clienti + " clienti, " + c.operazioni + " righe di registro";
+    await segnaCopia(testo).catch(() => {});
+    return { testo, registro: c.registro, file };
+  }
+  function copiaImpossibile() {
+    if (!MODALITA_PROVA || window.self === window.top) return false;
+    avvisa("In questa anteprima i file non si possono scaricare. Nell'app vera il tasto funziona.");
+    return true;
+  }
   $("btn-copia-dati").addEventListener("click", async () => {
-    if (!isAdmin()) return;
-    if (MODALITA_PROVA && window.self !== window.top) { avvisa("In questa anteprima i file non si possono scaricare. Nell'app vera il tasto funziona."); return; }
+    if (!isAdmin() || copiaImpossibile()) return;
     const b = $("btn-copia-dati");
     b.disabled = true; b.textContent = "Preparo la copia...";
     try {
-      if (!window.XLSX) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js");
-      if (!window.JSZip) await conRetry("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");
-      const c = await creaCopiaDati(), url = URL.createObjectURL(c.blob), a = document.createElement("a");
-      a.href = url; a.download = "copia-monoart-" + oggiISO() + ".zip";
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      const testo = c.prodotti + " prodotti, " + c.ordini + " ordini, " + c.clienti + " clienti, " + c.operazioni + " righe di registro";
-      await segnaCopia(testo).catch(() => {});
-      avvisa("Copia scaricata: " + testo + ".\nLa trovi nella cartella Download. Contiene dati dei clienti: conservala in un posto sicuro, meglio se anche su una chiavetta.");
+      const c = await scaricaCopia();
+      avvisa("Copia scaricata: " + c.testo + ".\nLa trovi nella cartella Download. Contiene dati dei clienti: conservala in un posto sicuro, meglio se anche su una chiavetta.");
     } catch (err) { avvisa("Copia non riuscita: " + err.message); }
     b.disabled = false; b.textContent = "💾 Scarica una copia dei dati";
+  });
+
+  // ---------- Pulizia del registro (solo admin) ----------
+  const MAX_PULIZIA = 15000; // il piano gratuito di Firebase permette 20.000 eliminazioni al giorno
+  $("btn-pulisci-registro").addEventListener("click", async () => {
+    if (!isAdmin() || copiaImpossibile()) return;
+    const b = $("btn-pulisci-registro"), scritta = b.textContent, limite = limiteRegistro(), data = limite.toLocaleDateString("it-IT");
+    let copiato = false, eliminate = 0;
+    b.disabled = true;
+    try {
+      if (!await ciSonoRigheVecchie(limite)) { await avvisa("Non c'è niente da eliminare: nel registro non ci sono righe scritte prima del " + data + "."); return; }
+      if (!await chiedi("Eliminare le righe del registro scritte prima del " + data + "?\nPrima scarico una copia dei dati, poi ti chiedo un'ultima conferma.", "Scarica la copia")) return;
+      b.textContent = "Preparo la copia...";
+      const c = await scaricaCopia();
+      copiato = true;
+      // Si eliminano solo righe che sono dentro la copia appena scaricata, dalle più vecchie
+      const vecchie = c.registro.filter((r) => r.quando?.toMillis && r.quando.toMillis() < limite.getTime())
+        .sort((x, y) => x.quando.toMillis() - y.quando.toMillis()).map((r) => r.id);
+      const ids = vecchie.slice(0, MAX_PULIZIA), restano = vecchie.length - ids.length;
+      const righe = (n) => n.toLocaleString("it-IT") + (n === 1 ? " riga" : " righe");
+      if (!ids.length) { await avvisa("Non c'è più niente da eliminare."); return; }
+      if (!await chiedi("Controlla che nella cartella Download ci sia il file " + c.file + ".\n\nSe c'è, elimino " + righe(ids.length) + ". Non si può annullare, e gli ordini più vecchi perderanno la storia \"Chi ha fatto cosa\"."
+        + (restano ? "\n\nAltre " + righe(restano) + " si potranno eliminare da domani." : ""), "Il file c'è, elimina")) return;
+      b.textContent = "Elimino...";
+      await eliminaRigheRegistro(ids, limite, (n) => { eliminate = n; b.textContent = "Eliminate " + n + " di " + ids.length + "..."; });
+      await avvisa("Registro pulito: " + righe(eliminate) + (eliminate === 1 ? " eliminata." : " eliminate.") + (restano ? "\nDa domani puoi ripetere per le altre " + righe(restano) + "." : ""));
+    } catch (err) {
+      await avvisa(!copiato ? "Pulizia non riuscita: " + err.message + "\nNon ho eliminato niente."
+        : (eliminate ? "Pulizia interrotta dopo " + eliminate + " righe eliminate: " : "Non ho eliminato niente: ")
+          + (err.code === "permission-denied" ? "Firebase non lo permette. Bisogna prima pubblicare le nuove regole (file firestore.rules) in Firebase > Firestore > Regole." : err.message));
+    } finally { b.disabled = false; b.textContent = scritta; }
   });
 
   // ---------- PDF ----------

@@ -32,7 +32,8 @@ Il tasto **Cartello per il pallet** crea un foglio A4 per ogni pallet (FRAGILE, 
 
 ## Registro attività
 Solo l'admin lo vede: chi ha fatto cosa, con data e ora, filtrabile per operatore, tipo e giorno. Aprendo un ordine, l'admin ne vede la storia.
-Le righe non si possono modificare o cancellare dall'app, nemmeno dall'admin (chi gestisce il progetto dalla console di Firebase può farlo).
+Le righe non si possono modificare, nemmeno dall'admin (chi gestisce il progetto dalla console di Firebase può farlo).
+**Elimina le righe più vecchie di 12 mesi** (solo admin) scarica prima la copia dei dati, poi chiede conferma. Funziona solo dopo aver pubblicato le regole aggiornate di `firestore.rules`, che proteggono comunque le righe degli ultimi 12 mesi.
 Serve un accesso personale per ogni persona: con un accesso condiviso il registro non distingue chi ha operato.
 
 ## Copia di sicurezza

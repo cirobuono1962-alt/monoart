@@ -69,7 +69,7 @@ function ascoltaOrdini(cb) {
 
 // ---- Registro attività ----
 // Ogni operazione scrive la sua riga nello stesso salvataggio: o riescono entrambe, o nessuna.
-// Le regole di Firebase vietano a tutti, admin compreso, di modificare o cancellare le righe.
+// Le regole di Firebase vietano a tutti di modificare le righe; l'admin può eliminare solo quelle più vecchie di 12 mesi.
 let nomeProdotto = () => "(prodotto)"; // collegata da app.js
 function registra(w, tipo, azione, testo, rif) {
   w.set(db.collection("registro").doc(), {
@@ -254,6 +254,25 @@ function ascoltaRegistro(giorno, quante, cb) {
   return ascoltaQuery(giorno
     ? q.where("quando", ">=", new Date(giorno + "T00:00:00")).where("quando", "<", new Date(spostaGiorni(giorno, 1) + "T00:00:00")).orderBy("quando", "desc")
     : q.orderBy("quando", "desc").limit(quante), cb);
+}
+// Le righe scritte prima di questo giorno si possono eliminare (vedi firestore.rules)
+function limiteRegistro() {
+  const d = new Date();
+  return new Date(d.getFullYear() - 1, d.getMonth(), d.getDate());
+}
+async function ciSonoRigheVecchie(limite) {
+  return (await db.collection("registro").where("quando", "<", limite).limit(1).get()).docs.length > 0;
+}
+// Elimina a blocchi le righe con questi id. Ogni blocco lascia la sua riga nel registro.
+// fatte(n) riceve il totale eliminato dopo ogni blocco
+async function eliminaRigheRegistro(ids, limite, fatte) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const batch = db.batch(), blocco = ids.slice(i, i + 400);
+    blocco.forEach((id) => batch.delete(db.collection("registro").doc(id)));
+    registra(batch, "dati", "Registro pulito", blocco.length + (blocco.length === 1 ? " riga eliminata, scritta" : " righe eliminate, scritte") + " prima del " + limite.toLocaleDateString("it-IT"), "pulizia");
+    await batch.commit();
+    fatte(i + blocco.length);
+  }
 }
 async function storiaDi(id) {
   const s = await db.collection("registro").where("rif", "==", id).get();

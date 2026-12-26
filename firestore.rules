@@ -63,7 +63,7 @@ service cloud.firestore {
     }
 
     // Registro attività: ognuno scrive solo a nome proprio e con l'ora del server.
-    // Nessuno, nemmeno l'admin, può modificare o cancellare.
+    // Nessuno, nemmeno l'admin, può modificare le righe. L'admin può cancellare solo quelle con più di 12 mesi.
     match /registro/{id} {
       allow read: if admin();
       allow create: if tutti()
@@ -71,7 +71,8 @@ service cloud.firestore {
         && request.resource.data.ruolo == utente().ruolo
         && request.resource.data.quando == request.time
         && request.resource.data.testo is string && request.resource.data.testo.size() <= 2000;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if admin() && resource.data.quando < request.time - duration.value(365, 'd');
     }
 
     // La segreteria aggiunge clienti nuovi, solo l'admin li modifica o elimina

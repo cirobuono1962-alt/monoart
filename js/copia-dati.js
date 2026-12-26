@@ -51,7 +51,7 @@ async function creaCopiaDati() {
   const zip = new JSZip();
   zip.file("monoart.xlsx", XLSX.write(libro, { type: "array", bookType: "xlsx" }));
   zip.file("dati-completi.json", json);
-  return { blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE" }), prodotti: dati.articoli.length, ordini: dati.ordini.length, clienti: dati.clienti.length, operazioni: dati.registro.length };
+  return { blob: await zip.generateAsync({ type: "blob", compression: "DEFLATE" }), prodotti: dati.articoli.length, ordini: dati.ordini.length, clienti: dati.clienti.length, operazioni: dati.registro.length, registro: dati.registro };
 }
 async function segnaCopia(testo) {
   const batch = db.batch();
