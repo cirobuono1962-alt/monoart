@@ -381,14 +381,17 @@ function creaConsegne(app) {
       doc.setFontSize(16);
       doc.text("Giro consegne del " + formattaData(d), 14, 15);
       doc.setFontSize(10);
-      doc.text(s.tappe.length + " consegne - partenza " + s.g.ora + (s.g.stima ? " - tempi stimati" : " - tempi e distanze: Google Maps"), 14, 22);
+      doc.text(s.tappe.length + " consegne - partenza " + s.g.ora + (imp?.rientro ? " - rientro " : " - fine giro ") + secAOra(s.g.fine) + (s.g.stima ? " - tempi stimati" : " - tempi e distanze: Google Maps"), 14, 22);
+      const righe = s.tappe.map((t, i) => {
+        const c = cli(t.con), f = testoFascia(fascia(t.con));
+        return [i + 1, secAOra(t.arrivo), c.nome + (c.telefono ? "\n" + c.telefono : ""), indirizzoTesto(c) + (f ? "\nRiceve " + f : ""), [t.con.mercePdf, c.note, t.con.note].filter(Boolean).join("\n"), ""];
+      });
+      // Ultima riga: a che ora si torna alla sede
+      if (imp?.rientro) righe.push(["", secAOra(s.g.fine), "Rientro in sede", indirizzoTesto(imp.partenza), "", ""].map((content) => ({ content, styles: { fontStyle: "bold", fillColor: [221, 232, 243] } })));
       doc.autoTable({
         startY: 27,
         head: [["N.", "Arrivo", "Cliente", "Indirizzo", "Merce e note", "Fatto"]],
-        body: s.tappe.map((t, i) => {
-          const c = cli(t.con), f = testoFascia(fascia(t.con));
-          return [i + 1, secAOra(t.arrivo), c.nome + (c.telefono ? "\n" + c.telefono : ""), indirizzoTesto(c) + (f ? "\nRiceve " + f : ""), [t.con.mercePdf, c.note, t.con.note].filter(Boolean).join("\n"), ""];
-        }),
+        body: righe,
         styles: { fontSize: 9, valign: "middle" },
         headStyles: { fillColor: [31, 78, 121] },
         columnStyles: { 0: { cellWidth: 10 }, 1: { cellWidth: 16, fontStyle: "bold" }, 5: { cellWidth: 14 } }
