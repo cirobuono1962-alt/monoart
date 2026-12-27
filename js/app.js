@@ -3,7 +3,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const $ = (id) => document.getElementById(id);
   let articoli = [], ordini = [], carichi = [], utenti = [], registro = [];
   let quanteReg = 200, fineReg = null;
-  let editArt = null, editOrd = null, fotoCorrente = null, editUte = null;
+  let editArt = null, modificaArt = false, editOrd = null, fotoCorrente = null, editUte = null;
   let magazzino = "monoporzioni"; // quello aperto nella scheda Magazzino
   let bozza = {}; // quantità digitate dal laboratorio: { artId: { v: "3", u: "sc" } }
   let unsubs = [];
@@ -430,9 +430,9 @@ document.addEventListener("DOMContentLoaded", () => {
     const prev = $("art-foto-prev");
     if (fotoCorrente) { prev.src = fotoCorrente; prev.classList.remove("nascosto"); }
     else { prev.removeAttribute("src"); prev.classList.add("nascosto"); }
-    $("btn-rimuovi-foto").classList.toggle("nascosto", !fotoCorrente || !isAdmin());
+    $("btn-rimuovi-foto").classList.toggle("nascosto", !fotoCorrente || !modificaArt);
     $("btn-scegli-foto").textContent = fotoCorrente ? "📷 Cambia foto" : "📷 Scegli foto";
-    $("btn-scegli-foto").classList.toggle("nascosto", !isAdmin());
+    $("btn-scegli-foto").classList.toggle("nascosto", !modificaArt);
   }
   // il campo file viene ricreato ad ogni scelta, così resta sempre utilizzabile
   function collegaFoto(inp) {
@@ -467,9 +467,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   ["art-perscatola", "art-scorta", "art-obiettivo", "art-quantita"].forEach((i) => $(i).addEventListener("input", aggiornaTotaliArt));
 
-  function apriArticolo(id) {
-    editArt = id ? articoli.find((x) => x.id === id) : null;
-    const a = editArt, w = isAdmin();
+  // Un prodotto esistente si apre in sola lettura; "Modifica" sblocca i campi
+  function apriArticolo(id, modifica = !id) {
+    const a = editArt = id ? articoli.find((x) => x.id === id) : null;
+    if (id && !a) { chiudiArticolo(); avvisa("Questo prodotto non c'è più: è stato eliminato."); return; }
+    const w = modificaArt = modifica && isAdmin();
     $("modale-titolo-articolo").textContent = a ? a.nome : "Nuovo prodotto";
     $("art-nome").value = a?.nome || "";
     $("art-codice").value = a?.codice || "";
@@ -484,10 +486,17 @@ document.addEventListener("DOMContentLoaded", () => {
     fotoCorrente = a?.foto || null;
     document.querySelectorAll("#form-articolo input, #form-articolo textarea, #form-articolo select").forEach((x) => (x.disabled = !w));
     $("btn-salva-articolo").classList.toggle("nascosto", !w);
+    $("btn-annulla-articolo").textContent = w ? "Annulla" : "Chiudi";
     mostraFoto();
     const ex = $("art-azioni-extra");
     ex.innerHTML = "";
-    if (a && isAdmin()) {
+    if (a && isAdmin() && !w) {
+      const m = document.createElement("button");
+      m.type = "button"; m.className = "btn btn-blocco btn-secondario"; m.style.marginTop = "10px"; m.textContent = "✏️ Modifica";
+      m.addEventListener("click", () => { apriArticolo(a.id, true); $("modale-articolo").querySelector(".modale").scrollTop = 0; });
+      ex.appendChild(m);
+    }
+    if (a && w) {
       const d = document.createElement("button");
       d.type = "button"; d.className = "btn btn-pericolo btn-blocco"; d.style.marginTop = "10px"; d.textContent = "Elimina prodotto";
       d.addEventListener("click", async () => {
@@ -500,7 +509,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function chiudiArticolo() { $("modale-articolo").classList.add("nascosto"); }
   $("btn-nuovo-articolo").addEventListener("click", () => apriArticolo(null));
-  $("btn-annulla-articolo").addEventListener("click", chiudiArticolo);
+  // Annulla scarta le modifiche e torna alla scheda in sola lettura
+  $("btn-annulla-articolo").addEventListener("click", () => { if (editArt && modificaArt) apriArticolo(editArt.id); else chiudiArticolo(); });
   $("modale-articolo").addEventListener("click", (e) => { if (e.target === $("modale-articolo")) chiudiArticolo(); });
 
   // ---- Controllo doppioni: stesso nome o stessa foto ----
@@ -541,7 +551,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   $("form-articolo").addEventListener("submit", async (e) => {
     e.preventDefault();
-    if (!isAdmin()) return;
+    if (!isAdmin() || !modificaArt) return;
     const sc = $("art-scorta").value, ob = $("art-obiettivo").value;
     const pzS = intPos($("art-perscatola").value);
     if (ob !== "" && intPos(ob) <= intPos(sc)) { avvisa("\"Produci fino a\" deve essere più alto della scorta minima."); return; }
