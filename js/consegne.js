@@ -114,7 +114,7 @@ function creaConsegne(app) {
   const $ = app.$, esc = app.esc;
   const LIMITE_GRATIS = 10000; // calcoli Google gratuiti al mese (Route Matrix Essentials)
   let clienti = [], consegne = [], giri = [], imp = null, calcoliMese = 0;
-  let editCli = null, tornaOrdine = false;
+  let editCli = null, modificaCli = false, tornaOrdine = false;
   let matriceInMemoria = null; // evita di richiedere a Google gli stessi dati
   let oraModificata = false, occupato = false;
 
@@ -523,19 +523,27 @@ function creaConsegne(app) {
   const campiIndirizzo = () => ({ via: $("cli-via").value.trim(), cap: $("cli-cap").value.trim(), citta: $("cli-citta").value.trim(), prov: $("cli-prov").value.trim().toUpperCase() });
   const AIUTO_POS = $("cli-pos-esito").textContent;
 
-  function apriCliente(id) {
-    const c = editCli = id ? cliente(id) : null, w = isAdmin() || (!id && puoCaricareOrdini()); // la segreteria aggiunge, solo l'admin modifica
+  // Un cliente esistente si apre in sola lettura; "Modifica" sblocca i campi
+  function apriCliente(id, modifica = !id) {
+    const c = editCli = id ? cliente(id) : null;
+    if (id && !c) { chiudi("cliente"); avvisa("Questo cliente non c'è più: è stato eliminato."); return; }
+    const w = modificaCli = modifica && (isAdmin() || (!id && puoCaricareOrdini())); // la segreteria aggiunge, solo l'admin modifica
     $("titolo-cliente").textContent = c ? c.nome : "Nuovo cliente";
     $("cli-tipo").value = c?.tipo || "cliente";
     ["nome", "telefono", "via", "citta", "cap", "prov", "da", "a", "note"].forEach((k) => { $("cli-" + k).value = c?.[k] || ""; });
     $("cli-sosta").value = c?.sosta ?? "";
     $("cli-pos").value = haCoord(c) ? c.lat + ", " + c.lon : "";
     $("cli-pos-esito").textContent = AIUTO_POS;
-    document.querySelectorAll("#form-cliente input, #form-cliente textarea").forEach((x) => { x.disabled = !w; });
+    document.querySelectorAll("#form-cliente input, #form-cliente textarea, #form-cliente select").forEach((x) => { x.disabled = !w; });
     ["btn-salva-cliente", "btn-qui"].forEach((x) => $(x).classList.toggle("nascosto", !w));
+    $("btn-annulla-cliente").textContent = c && w ? "Annulla" : "Chiudi";
     const ex = $("cli-extra");
     ex.innerHTML = "";
-    if (c && isAdmin()) bottoneExtra(ex, "Elimina cliente", "btn-pericolo", async () => {
+    if (c && isAdmin() && !w) bottoneExtra(ex, "✏️ Modifica", "btn-secondario", () => {
+      apriCliente(c.id, true);
+      $("modale-cliente").querySelector(".modale").scrollTop = 0;
+    });
+    if (c && w) bottoneExtra(ex, "Elimina cliente", "btn-pericolo", async () => {
       if (!await chiedi("Eliminare " + c.nome + " dall'archivio? I suoi ordini restano.")) return;
       await eliminaCliente(c); chiudi("cliente");
     });
@@ -549,25 +557,28 @@ function creaConsegne(app) {
     if (nuovo) collega(nuovo);
   }
   $("btn-nuovo-cliente").addEventListener("click", () => apriCliente(null));
-  $("btn-annulla-cliente").addEventListener("click", () => chiudiCliente(null));
+  // Annulla scarta le modifiche e torna alla scheda in sola lettura
+  $("btn-annulla-cliente").addEventListener("click", () => { if (editCli && modificaCli) apriCliente(editCli.id); else chiudiCliente(null); });
   $("btn-verifica").addEventListener("click", () => {
     const c = campiIndirizzo(), p = leggiPosizione($("cli-pos").value);
     if (!p && (!c.via || !c.citta)) { avvisa("Scrivi prima via e città."); return; }
     window.open(linkCerca({ ...c, ...(p || {}) }), "_blank");
   });
   $("btn-qui").addEventListener("click", async () => {
-    const b = $("btn-qui");
+    const b = $("btn-qui"), c = editCli, stessa = () => modificaCli && editCli === c; // la scheda può cambiare mentre si aspetta il GPS
     b.disabled = true;
     $("cli-pos-esito").textContent = "Cerco la posizione...";
     try {
       const p = await posizioneAttuale();
+      if (!stessa()) { b.disabled = false; return; }
       $("cli-pos").value = p.lat + ", " + p.lon;
       $("cli-pos-esito").textContent = "Posizione presa (precisione circa " + p.precisione + " m). Tocca Salva." + (p.precisione > 50 ? " È poco precisa: meglio riprovare all'aperto." : "");
-    } catch (e) { $("cli-pos-esito").textContent = e.message; }
+    } catch (e) { if (stessa()) $("cli-pos-esito").textContent = e.message; }
     b.disabled = false;
   });
   $("form-cliente").addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (!modificaCli) return;
     const testo = $("cli-pos").value.trim();
     let p = leggiPosizione(testo);
     if (testo && !p) { avvisa("La posizione esatta non è leggibile. Servono due numeri, per esempio 45.40641, 11.87676. I link brevi di Google Maps non vanno bene."); return; }

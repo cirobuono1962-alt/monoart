@@ -16,7 +16,7 @@ I permessi non sono solo nascosti a schermo: li controlla anche Firebase con `fi
 Ogni prodotto sta in **Monoporzioni** (-18 °C, catena del freddo) o in **Lievitati** (temperatura ambiente, corriere normale). Giacenze, scorte e stampe sono separate; Produzione e Ordini mostrano i prodotti divisi allo stesso modo.
 Il magazzino si sceglie nella scheda del prodotto, o per più prodotti insieme con **Sposta prodotti nell'altro magazzino**. Un prodotto senza il campo `tipo` conta come monoporzione.
 
-La scheda di un prodotto si apre in sola lettura: per cambiarla, o per eliminarlo, l'admin tocca prima **Modifica**. **Annulla** scarta le modifiche.
+Le schede di prodotti e clienti si aprono in sola lettura: per cambiarle, o per eliminarle, l'admin tocca prima **Modifica**. **Annulla** scarta le modifiche.
 
 Un ordine **con corriere** che contiene entrambi viene salvato come due spedizioni collegate (stesso campo `gruppo`): ognuna ha il suo corriere, i suoi pallet, i suoi cartelli e si segna spedita da sola. Con l'autista o con il ritiro l'ordine resta uno.
 
