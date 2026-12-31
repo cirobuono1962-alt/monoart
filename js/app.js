@@ -26,7 +26,17 @@ document.addEventListener("DOMContentLoaded", () => {
   const giro = creaConsegne({
     $, esc, merce, mercePdf, esistenti, ordini: () => ordini,
     apriOrdine: (id) => apriOrdine(id), renderOrdini: () => renderOrdini(),
-    preparaPdf: () => preparaPdf(), esportaPdf: (d, n) => esportaPdf(d, n)
+    preparaPdf: () => preparaPdf(), esportaPdf: (d, n) => esportaPdf(d, n),
+    prezziCliente: (id) => ddt.prezziCliente(id), prezziAttivi: () => ddt.attivo(), avvisoRegole: () => ddt.avvisoRegole,
+    clienteScelto: () => ddt.mostraTotale(righeScritte(), editOrd)
+  });
+  // Prezzi, DDT e riepilogo del mese (js/ddt.js)
+  const ddt = creaSchedaDdt({
+    $, esc, articoli: () => articoli, cliente: (id) => giro.cliente(id), clienteOrdine: () => giro.clienteOrdine(), indirizzoOrdine: (o) => giro.indirizzoOrdine(o),
+    ordineAperto: () => ($("modale-ordine").classList.contains("nascosto") ? null : editOrd),
+    ordineModificato: () => !stesseRighe(righeScritte(), editOrd?.righe),
+    cambiaMittente: (m) => cambiaMittente(m), preparaPdf: () => preparaPdf(), esportaPdf: (d, n) => esportaPdf(d, n),
+    cambiato: () => { renderOrdini(); if (!$("modale-ordine").classList.contains("nascosto")) { ddt.mostraTotale(righeScritte(), editOrd); ddt.apriOrdine(editOrd); } }
   });
 
   // ---------- Login / password ----------
@@ -146,7 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (st === "ritirato") l.reverse();
     $("lista-ordini").innerHTML = l.length ? l.map((o) => {
       const righe = Object.entries(o.righe || {}).filter(([, q]) => q > 0);
-      const pezzi = righe.reduce((s, [, q]) => s + Number(q), 0);
+      const pezzi = righe.reduce((s, [, q]) => s + Number(q), 0), importo = ddt.totaleOrdine(o), suoDdt = ddt.diOrdine(o.id);
       const g = giorniA(o.dataRitiro);
       let b = "";
       if (o.stato === "ritirato") b = `<span class="badge ok">${modalitaDi(o).fatto}</span>`;
@@ -157,8 +167,8 @@ document.addEventListener("DOMContentLoaded", () => {
       return `<div class="card ${cls}" data-id="${esc(o.id)}">
         <div class="info"><div class="titolo">${esc(o.cliente)}</div>
         <div class="dettagli">${esc(merce(o.righe))}</div>
-        <div class="dettagli">${giro.isPuntoVendita(o) ? "🏪 Punto vendita · " : ""}${modalitaDi(o).icona} ${modalitaDi(o).nome} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "ritiro" ? "" : `<div class="dettagli">${esc(giro.indirizzoOrdine(o))}</div>`}${o.modalita === "spedizione" ? `<div class="dettagli">${esc(testoPallet(palletOrdine(o)))}</div>` : ""}${o.modalita === "spedizione" ? `<div class="dettagli">${dividiRighe(o.righe, articoli).map(([t]) => badgeTipo(t)).join("")}${gemello(o) ? "Una delle 2 spedizioni dell'ordine" : ""}</div>` : ""}${testoSpedizione(o) ? `<div class="dettagli">${esc(testoSpedizione(o))}</div>` : ""}</div>
-        <div class="qta">${pezzi}<small>pezzi</small></div></div>`;
+        <div class="dettagli">${giro.isPuntoVendita(o) ? "🏪 Punto vendita · " : ""}${modalitaDi(o).icona} ${modalitaDi(o).nome} ${formattaData(o.dataRitiro)} ${b}</div>${o.modalita === "ritiro" ? "" : `<div class="dettagli">${esc(giro.indirizzoOrdine(o))}</div>`}${o.modalita === "spedizione" ? `<div class="dettagli">${esc(testoPallet(palletOrdine(o)))}</div>` : ""}${o.modalita === "spedizione" ? `<div class="dettagli">${dividiRighe(o.righe, articoli).map(([t]) => badgeTipo(t)).join("")}${gemello(o) ? "Una delle 2 spedizioni dell'ordine" : ""}</div>` : ""}${testoSpedizione(o) ? `<div class="dettagli">${esc(testoSpedizione(o))}</div>` : ""}${suoDdt ? `<div class="dettagli">📄 DDT n. ${suoDdt.numero}</div>` : ""}</div>
+        <div class="qta">${pezzi}<small>pezzi</small>${importo === null ? "" : `<small>${euro(importo)}</small>`}</div></div>`;
     }).join("") : '<div class="stato-vuoto">Nessun ordine.</div>';
     const da = ordini.filter((o) => o.stato === "prenotato");
     const pz = Object.values(prenotati()).reduce((s, q) => s + q, 0), sped = da.filter((o) => o.modalita === "spedizione").length;
@@ -229,6 +239,7 @@ document.addEventListener("DOMContentLoaded", () => {
     return righe;
   }
   function aggiornaPallet() {
+    ddt.mostraTotale(righeScritte(), editOrd);
     const parti = dividiRighe(righeScritte(), articoli), tipi = parti.map(([t]) => t), spedizione = $("ord-modalita").value === "spedizione";
     const misto = tipi.length > 1;
     $("etichetta-corriere").textContent = tipi.length ? TIPI[tipi[0]].corriere : "Corriere";
@@ -349,7 +360,8 @@ document.addEventListener("DOMContentLoaded", () => {
         try { await cambiaStatoOrdine(o, "prenotato", esistenti()); chiudiOrdine(); } catch (e) { avvisa("Errore: " + e.message); }
       });
       add("Elimina ordine", "btn-pericolo", async () => {
-        const avv = (altra ? "\nElimini solo questa spedizione, l'altra resta." : "") + (ritirato ? "\nAttenzione: è già evaso, il magazzino NON viene ripristinato." : "");
+        const suo = ddt.diOrdine(o.id);
+        const avv = (suo ? "\nIl " + nomeDdt(suo) + " resta valido: se non serve più, annullalo dalla scheda DDT." : "") + (altra ? "\nElimini solo questa spedizione, l'altra resta." : "") + (ritirato ? "\nAttenzione: è già evaso, il magazzino NON viene ripristinato." : "");
         if (!await chiedi("Eliminare l'ordine di " + o.cliente + "?" + avv)) return;
         try { await eliminaOrdine(o); chiudiOrdine(); } catch (e) { avvisa("Errore: " + e.message); }
       });
@@ -365,6 +377,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     else totaleRighe("ord-righe", "ord-totale");
     $("modale-ordine").classList.remove("nascosto");
+    ddt.apriOrdine(o);
   }
   function chiudiOrdine() { $("modale-ordine").classList.add("nascosto"); }
   $("fab-ordine").addEventListener("click", () => apriOrdine(null));
@@ -451,7 +464,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-rimuovi-foto").addEventListener("click", () => { fotoCorrente = null; mostraFoto(); });
 
   // scorte memorizzate in pezzi, mostrate in scatole (+ totale pezzi)
-  function scatoleTesto(sc) { return sc + (sc === 1 ? " scatola" : " scatole"); }
   function inScatole(a, pezzi) {
     const pz = perScatola(a), sc = Math.round(Number(pezzi) / pz);
     return scatoleTesto(sc) + " (" + (sc * pz) + " pz)";
@@ -1118,7 +1130,7 @@ document.addEventListener("DOMContentLoaded", () => {
     apriTab(mie[0].dataset.tab);
     const err = (box) => (e) => { $(box).innerHTML = '<div class="stato-vuoto">Errore: ' + esc(e.message) + "</div>"; };
     renderTutto();
-    unsubs.push(...giro.avvia());
+    unsubs.push(...giro.avvia(), ...ddt.avvia());
     unsubs.push(ascolta("articoli", "nome", (l, e) => { if (e) return err(ruolo === "laboratorio" ? "lista-produzione" : "lista-articoli")(e); articoli = l; renderTutto(); }));
     unsubs.push(ascoltaOrdini((l, e) => { if (e) return err(ruolo === "autista" ? "lista-giro" : ruolo === "laboratorio" ? "lista-produzione" : "lista-ordini")(e); ordini = l; renderTutto(); }));
     if (puoProdurre()) unsubs.push(ascoltaQuery(db.collection("produzioni").orderBy("creatoIl", "desc").limit(60), (l, e) => { if (e) return err("lista-carichi")(e); carichi = l; renderCarichi(); }));

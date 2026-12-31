@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#1f4e79" />
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="css/style.css?v=20" />
+  <link rel="stylesheet" href="css/style.css?v=21" />
 </head>
 <body>
   <div id="barra-prova" class="nascosto">
@@ -47,6 +47,7 @@
 
     <div class="tab-bar" id="tab-bar">
       <button class="tab-btn" data-tab="ordini" data-ruoli="admin segreteria"><span class="ico">📋</span><span>Ordini clienti</span></button>
+      <button class="tab-btn" data-tab="ddt" data-ruoli="admin segreteria"><span class="ico">📄</span><span>DDT</span></button>
       <button class="tab-btn" data-tab="produzione" data-ruoli="admin laboratorio"><span class="ico">🧁</span><span>Produzione</span></button>
       <button class="tab-btn" data-tab="magazzino" data-ruoli="admin"><span class="ico">📦</span><span>Magazzino</span></button>
       <button class="tab-btn" data-tab="giro" data-ruoli="admin autista"><span class="ico">🚚</span><span>Consegne</span></button>
@@ -75,6 +76,25 @@
         <div id="lista-ordini" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
       </div>
       <button id="fab-ordine" class="fab" title="Nuovo ordine" aria-label="Nuovo ordine">+</button>
+    </div>
+
+    <!-- DDT -->
+    <div id="tab-ddt" class="tab-content">
+      <div class="container">
+        <div id="ddt-comandi">
+          <div class="riga-due">
+            <div class="campo"><label for="ddt-mese">Mese</label><input type="month" id="ddt-mese" /></div>
+            <div class="campo"><label for="ddt-cliente">Cliente</label><select id="ddt-cliente"><option value="">Tutti i clienti</option></select></div>
+          </div>
+          <div class="pila">
+            <button id="btn-pdf-riepilogo" class="btn btn-primario btn-blocco">🖨️ Riepilogo del mese per la fattura (PDF)</button>
+            <button id="btn-ddt-numeri" class="btn btn-secondario btn-blocco">🔢 Numerazione</button>
+            <button id="btn-ddt-mittente" class="btn btn-secondario btn-blocco">🏢 Dati di MonoArt</button>
+          </div>
+        </div>
+        <div id="ddt-riepilogo" class="riepilogo"></div>
+        <div id="lista-ddt" class="lista"><div class="stato-vuoto">Caricamento...</div></div>
+      </div>
     </div>
 
     <!-- GIRO DEL GIORNO -->
@@ -180,7 +200,7 @@
         <h2 class="titolo-scheda" style="margin-bottom:14px">Registro attività</h2>
         <div class="riga-due">
           <div class="campo"><label for="reg-chi">Operatore</label><select id="reg-chi"><option value="">Tutti gli operatori</option></select></div>
-          <div class="campo"><label for="reg-tipo">Operazioni</label><select id="reg-tipo"><option value="">Tutte</option><option value="ordini">Ordini</option><option value="produzione">Produzione</option><option value="consegne">Consegne</option><option value="magazzino">Magazzino</option><option value="clienti">Clienti</option><option value="operatori">Operatori</option><option value="dati">Copie e pulizia</option></select></div>
+          <div class="campo"><label for="reg-tipo">Operazioni</label><select id="reg-tipo"><option value="">Tutte</option><option value="ordini">Ordini</option><option value="ddt">DDT</option><option value="produzione">Produzione</option><option value="consegne">Consegne</option><option value="magazzino">Magazzino</option><option value="clienti">Clienti</option><option value="operatori">Operatori</option><option value="dati">Copie e pulizia</option></select></div>
         </div>
         <div class="campo"><label for="reg-giorno">Giorno (vuoto = le ultime)</label><input type="date" id="reg-giorno" /></div>
         <div id="riepilogo-registro" class="riepilogo"></div>
@@ -269,6 +289,7 @@
         <p id="ord-nessuno" class="testo-secondario nascosto" style="margin-bottom:12px">Nessun prodotto trovato.</p>
         <p id="ord-nascosti" class="avviso nascosto" role="status"></p>
         <div id="ord-totale" class="riepilogo"></div>
+        <div id="ord-prezzi" class="pannello-pallet nascosto" role="status"></div>
         <div id="campo-pallet" class="pannello-pallet nascosto">
           <h3 class="sezione">Collo per il corriere</h3>
           <div id="ord-pallet" role="status"></div>
@@ -281,6 +302,7 @@
           <label for="ord-note">Note</label>
           <textarea id="ord-note" rows="2"></textarea>
         </div>
+        <div id="ord-ddt"></div>
         <div id="ord-azioni-extra"></div>
         <div id="ord-storia"></div>
         <div class="modale-azioni">
@@ -288,6 +310,16 @@
           <button type="submit" id="btn-salva-ordine" class="btn btn-accento">Salva</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- MODALE DDT -->
+  <div id="modale-ddt" class="overlay nascosto">
+    <div class="modale">
+      <h2 id="ddt-titolo">DDT</h2>
+      <div id="ddt-corpo"></div>
+      <div id="ddt-azioni"></div>
+      <div class="modale-azioni"><button type="button" id="btn-chiudi-ddt" class="btn btn-secondario">Chiudi</button></div>
     </div>
   </div>
 
@@ -456,6 +488,21 @@
           <div class="aiuto" id="cli-pos-esito">In Google Maps tieni premuto sul punto giusto, copia i due numeri e incollali qui.</div>
         </div>
         <div class="campo"><label for="cli-note">Note (citofono, piano, parcheggio...)</label><textarea id="cli-note" rows="2"></textarea></div>
+        <div id="cli-prezzi">
+          <h3 class="sezione">Prezzi</h3>
+          <div class="riga-due">
+            <div class="campo"><label for="cli-prezzo-monoporzioni">❄️ Monoporzioni, € a pezzo</label><input type="text" id="cli-prezzo-monoporzioni" inputmode="decimal" autocomplete="off" placeholder="Es. 2,50" /></div>
+            <div class="campo"><label for="cli-prezzo-lievitati">🥐 Lievitati, € a pezzo</label><input type="text" id="cli-prezzo-lievitati" inputmode="decimal" autocomplete="off" placeholder="Es. 1,20" /></div>
+          </div>
+          <div class="aiuto" id="cli-prezzi-nota" style="margin:-6px 0 14px"></div>
+        </div>
+        <h3 class="sezione">Dati per il DDT</h3>
+        <div class="campo"><label for="cli-ragione">Ragione sociale (se diversa dal nome)</label><input type="text" id="cli-ragione" autocomplete="off" /></div>
+        <div class="riga-due">
+          <div class="campo"><label for="cli-piva">Partita IVA</label><input type="text" id="cli-piva" autocomplete="off" /></div>
+          <div class="campo"><label for="cli-cf">Codice fiscale</label><input type="text" id="cli-cf" autocomplete="off" /></div>
+        </div>
+        <div class="campo"><label for="cli-sede">Sede legale (se diversa dall'indirizzo)</label><input type="text" id="cli-sede" autocomplete="off" placeholder="Via, numero, CAP, città" /></div>
         <div id="cli-extra"></div>
         <div class="modale-azioni">
           <button type="button" id="btn-annulla-cliente" class="btn btn-secondario">Chiudi</button>
@@ -534,17 +581,18 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-  <script src="js/firebase-config.js?v=20"></script>
-  <script src="js/dialoghi.js?v=20"></script>
-  <script src="js/dati.js?v=20"></script>
-  <script src="js/prova.js?v=20"></script>
-  <script src="js/avvio.js?v=20"></script>
-  <script src="js/auth.js?v=20"></script>
-  <script src="js/copia-foto.js?v=20"></script>
-  <script src="js/copia-dati.js?v=20"></script>
-  <script src="js/cartello.js?v=20"></script>
-  <script src="js/percorso.js?v=20"></script>
-  <script src="js/consegne.js?v=20"></script>
-  <script src="js/app.js?v=20"></script>
+  <script src="js/firebase-config.js?v=21"></script>
+  <script src="js/dialoghi.js?v=21"></script>
+  <script src="js/dati.js?v=21"></script>
+  <script src="js/prova.js?v=21"></script>
+  <script src="js/avvio.js?v=21"></script>
+  <script src="js/auth.js?v=21"></script>
+  <script src="js/copia-foto.js?v=21"></script>
+  <script src="js/copia-dati.js?v=21"></script>
+  <script src="js/cartello.js?v=21"></script>
+  <script src="js/ddt.js?v=21"></script>
+  <script src="js/percorso.js?v=21"></script>
+  <script src="js/consegne.js?v=21"></script>
+  <script src="js/app.js?v=21"></script>
 </body>
 </html>

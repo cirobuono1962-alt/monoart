@@ -1,11 +1,11 @@
 // CARTELLO DEL PALLET: un foglio A4 per ogni pallet, con mittente, destinatario e FRAGILE
-const CAMPI_MITTENTE = { nome: "Nome", via: "Via", cap: "CAP", citta: "Città", prov: "Provincia", telefono: "Telefono" };
+const CAMPI_MITTENTE = { nome: "Nome", via: "Via", cap: "CAP", citta: "Città", prov: "Provincia", telefono: "Telefono", piva: "Partita IVA" };
 const leggiImpostazione = async (id) => { const d = await db.collection("impostazioni").doc(id).get(); return d.exists ? d.data() : null; };
 
 async function salvaMittente(dati, prima) {
   const batch = db.batch();
   batch.set(db.collection("impostazioni").doc("mittente"), dati);
-  registra(batch, "ordini", "Mittente dei cartelli modificato", differenze(prima || {}, dati, CAMPI_MITTENTE).join("; ") || "nessun cambiamento", "mittente");
+  registra(batch, "ordini", "Dati di MonoArt modificati", differenze(prima || {}, dati, CAMPI_MITTENTE).join("; ") || "nessun cambiamento", "mittente");
   await batch.commit();
 }
 
@@ -15,11 +15,12 @@ function chiediMittente(m) {
     const o = document.createElement("div");
     o.className = "overlay dialogo";
     const campo = (k, nome, altro) => `<div class="campo"><label for="mit-${k}">${nome}</label><input id="mit-${k}" autocomplete="off" ${altro} /></div>`;
-    o.innerHTML = `<form class="modale" role="dialog" aria-modal="true" aria-label="Mittente">
-      <h2>Mittente</h2><p class="testo-secondario">Questi dati escono su tutti i cartelli dei pallet.</p>
+    o.innerHTML = `<form class="modale" role="dialog" aria-modal="true" aria-label="Dati di MonoArt">
+      <h2>Dati di MonoArt (mittente)</h2><p class="testo-secondario">Questi dati escono sui cartelli dei pallet e sui DDT. La partita IVA esce solo sui DDT, dove è obbligatoria.</p>
       ${campo("nome", "Nome o ragione sociale", "required")}${campo("via", "Via e numero", "required")}
       <div class="riga-due">${campo("cap", "CAP", 'required inputmode="numeric" maxlength="5"')}${campo("prov", "Provincia (sigla)", 'required maxlength="2"')}</div>
       ${campo("citta", "Città", "required")}${campo("telefono", "Telefono", 'type="tel"')}
+      ${campo("piva", "Partita IVA", 'inputmode="numeric"')}<p class="errore-msg" role="alert"></p>
       <div class="modale-azioni"><button type="button" class="btn btn-secondario">Annulla</button><button type="submit" class="btn btn-primario">Salva</button></div></form>`;
     const el = (k) => o.querySelector("#mit-" + k), chiavi = Object.keys(CAMPI_MITTENTE);
     chiavi.forEach((k) => { el(k).value = m?.[k] || ""; });
@@ -28,6 +29,9 @@ function chiediMittente(m) {
       e.preventDefault();
       const r = Object.fromEntries(chiavi.map((k) => [k, el(k).value.trim()]));
       r.prov = r.prov.toUpperCase();
+      r.piva = pulisciPiva(r.piva);
+      const errore = controllaFiscali(r.piva, "");
+      if (errore) { o.querySelector(".errore-msg").textContent = errore; return; }
       o.remove(); ok(r);
     });
     document.body.append(o);

@@ -20,6 +20,7 @@ function formattaData(iso) {
 
 // Pezzi per scatola (minimo 1)
 function perScatola(a) { return Math.max(1, Math.floor(Number(a.perScatola)) || 1); }
+const scatoleTesto = (sc) => sc + (sc === 1 ? " scatola" : " scatole");
 const numOppureNull = (v) => (v == null || v === "" ? null : Number(v));
 
 // ---- I due magazzini ----

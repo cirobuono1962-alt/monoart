@@ -82,6 +82,33 @@ service cloud.firestore {
       allow update, delete: if admin();
     }
 
+    // Prezzi per cliente (stesso id del cliente): autista e laboratorio non li leggono
+    match /prezzi/{id} {
+      allow read: if ruolo(['admin', 'segreteria']);
+      allow write: if admin();
+    }
+
+    // Ultimo numero di DDT usato in ogni anno (id = ddt-2026). La segreteria può solo passare al numero dopo
+    match /contatori/{id} {
+      allow read: if ruolo(['admin', 'segreteria']);
+      allow write: if admin();
+      allow create: if ruolo(['segreteria']) && request.resource.data.ultimo == 1;
+      allow update: if ruolo(['segreteria']) && request.resource.data.ultimo == resource.data.ultimo + 1;
+    }
+
+    // DDT (id = anno-numero, es. 2026-12): un numero non si usa due volte e un DDT non si elimina, si annulla
+    match /ddt/{id} {
+      allow read: if ruolo(['admin', 'segreteria']);
+      allow create: if ruolo(['admin', 'segreteria'])
+        && request.resource.data.creatoDa == request.auth.uid
+        && request.resource.data.stato == 'emesso'
+        && id == request.resource.data.anno + '-' + string(request.resource.data.numero)
+        && getAfter(/databases/$(database)/documents/contatori/$('ddt-' + request.resource.data.anno)).data.ultimo == request.resource.data.numero;
+      allow update: if admin() && resource.data.stato == 'emesso'
+        && cambiaSolo(['stato', 'annullatoIl', 'annullatoDa', 'righe']);
+      allow delete: if false;
+    }
+
     // Giro del giorno (id = data, es. 2026-12-23)
     match /giri/{id} {
       allow read, write: if ruolo(['admin', 'autista']);

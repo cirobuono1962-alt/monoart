@@ -228,3 +228,15 @@ a.btn { text-decoration: none; }
 #spo-lista .thumb { width: 40px; height: 40px; }
 #ord-gemello .link-btn { margin-top: 6px; }
 .cerca-prodotti { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+
+/* ---- Prezzi e DDT: 8 schede ---- */
+@media (min-width: 900px) { .tab-bar { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+.riga-prezzo { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: .92rem; }
+.riga-prezzo span:last-child { white-space: nowrap; }
+.riga-prezzo small { display: block; font-size: .78rem; color: var(--testo2); }
+.riga-prezzo.totale { border-top: 1px solid var(--bordo); font-weight: 700; font-size: 1.05rem; }
+.voci { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; font-size: .9rem; margin-bottom: 14px; }
+.voci dt { color: var(--testo2); }
+.voci dd { overflow-wrap: anywhere; white-space: pre-line; }
+.testa-cliente { display: flex; justify-content: space-between; gap: 12px; }
+#ord-ddt { margin-top: 10px; }

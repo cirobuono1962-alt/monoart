@@ -6,7 +6,7 @@ Ordini clienti, produzione, magazzino e consegne del laboratorio MonoArt.
 | Ruolo | Cosa vede | Cosa può fare |
 |---|---|---|
 | **admin** | Tutto | Tutto: prodotti, clienti, modifica ed eliminazione ordini, annullo carichi, operatori |
-| **segreteria** | Ordini clienti | Carica ordini nuovi, aggiunge clienti nuovi dall'ordine e segna spediti quelli con corriere. Li rilegge, ma non li modifica |
+| **segreteria** | Ordini clienti e DDT | Vede i prezzi, crea e stampa i DDT, carica ordini nuovi, aggiunge clienti nuovi dall'ordine e segna spediti quelli con corriere. Li rilegge, ma non li modifica |
 | **laboratorio** | Produzione | Vede cosa produrre e carica in magazzino i pezzi prodotti |
 | **autista** | Consegne | Calcola il giro, apre la navigazione, segna consegnato (scala il magazzino) |
 
@@ -37,6 +37,14 @@ Quando il pacco parte, admin o segreteria aprono l'ordine e toccano **Segna come
 L'ordine calcola il collo: scatole intere per prodotto su pallet 120×80, 8 per strato per le monoporzioni (40×30×11 cm); i lievitati (24×24×17 cm) vanno in scatoloni 120×80 alti 80 cm, 48 per scatolone, al massimo 2 per pedana; massimo 180 cm con la pedana, poi un altro pallet. Le misure sono in `PALLET` e `SCATOLE`, in `js/dati.js`; l'altezza della pedana vuota si può cambiare in ogni ordine.
 
 Il tasto **Cartello per il pallet** crea un foglio A4 per ogni pallet (FRAGILE, temperatura, destinatario, mittente, "Pallet 1 di 2"). Il mittente lo scrive l'admin una volta sola, con **Cambia mittente**.
+
+## Prezzi, DDT e riepilogo del mese
+- **Prezzi**: nella scheda del cliente l'admin scrive un prezzo per le monoporzioni e uno per i lievitati, a pezzo e IVA esclusa. Stanno nella raccolta `prezzi`, che autista e laboratorio non possono leggere. L'ordine calcola il totale da solo.
+- **DDT**: si crea dall'ordine con **Crea il DDT** (admin e segreteria). Serve la partita IVA o il codice fiscale nella scheda cliente e la partita IVA di MonoArt in DDT > **Dati di MonoArt**. Numero e DDT si salvano insieme, quindi un numero non esce mai due volte.
+- **Numerazione**: riparte da 1 ogni anno. La prima volta, o da DDT > **Numerazione**, l'admin sceglie il numero di partenza.
+- Un DDT non si modifica e non si elimina: l'admin lo **annulla** e ne fa uno nuovo. Può solo aggiornare i prezzi. I prezzi restano quelli del giorno in cui il DDT è stato creato.
+- **Riepilogo del mese**: un foglio per cliente con i DDT, i pezzi e il totale da fatturare. Conta il giorno di inizio trasporto. La fattura elettronica si fa con il programma di fatturazione.
+- Funziona solo dopo aver pubblicato `firestore.rules` aggiornato. Prima di allora il resto dell'app continua come sempre.
 
 ## Registro attività
 Solo l'admin lo vede: chi ha fatto cosa, con data e ora, filtrabile per operatore, tipo e giorno. Aprendo un ordine, l'admin ne vede la storia.

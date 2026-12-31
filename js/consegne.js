@@ -4,8 +4,9 @@ function ascoltaDoc(coll, id, cb) {
 }
 
 // ---- Archivio clienti ----
-const CAMPI_CLIENTE = { nome: "Nome", tipo: "Tipo", telefono: "Telefono", via: "Via", citta: "Città", cap: "CAP", prov: "Provincia", da: "Riceve dalle", a: "Fino alle", sosta: "Minuti di sosta", lat: "Latitudine", lon: "Longitudine", note: "Note" };
-async function salvaCliente(prima, dati) {
+const CAMPI_CLIENTE = { nome: "Nome", tipo: "Tipo", telefono: "Telefono", via: "Via", citta: "Città", cap: "CAP", prov: "Provincia", da: "Riceve dalle", a: "Fino alle", sosta: "Minuti di sosta", lat: "Latitudine", lon: "Longitudine", note: "Note", ragione: "Ragione sociale", piva: "Partita IVA", cf: "Codice fiscale", sede: "Sede legale" };
+// prezzi: { monoporzioni, lievitati } a pezzo, oppure null se non sono cambiati. Stanno in una raccolta a parte, che autista e laboratorio non leggono
+async function salvaCliente(prima, dati, prezzi, primaPrezzi) {
   const ts = FV.serverTimestamp(), batch = db.batch(), coll = db.collection("clienti");
   const ref = prima ? coll.doc(prima.id) : coll.doc();
   const base = { ...dati, aggiornatoIl: ts, aggiornatoDa: currentUser.uid };
@@ -16,11 +17,17 @@ async function salvaCliente(prima, dati) {
     batch.set(ref, { ...base, creatoIl: ts });
     registra(batch, "clienti", "Cliente creato", dati.nome + " · " + indirizzoTesto(dati), ref.id);
   }
+  if (prezzi) {
+    const scritti = (p) => ({ monoporzioni: euroPrezzo(p?.monoporzioni), lievitati: euroPrezzo(p?.lievitati) });
+    batch.set(db.collection("prezzi").doc(ref.id), { ...prezzi, aggiornatoIl: ts, aggiornatoDa: currentUser.uid });
+    registra(batch, "clienti", "Prezzi del cliente modificati", dati.nome + " · " + differenze(scritti(primaPrezzi), scritti(prezzi), { monoporzioni: "Monoporzioni", lievitati: "Lievitati" }).join("; "), ref.id);
+  }
   await batch.commit();
   return { id: ref.id, ...dati };
 }
-async function eliminaCliente(c) {
+async function eliminaCliente(c, conPrezzi) {
   const batch = db.batch();
+  if (conPrezzi) batch.delete(db.collection("prezzi").doc(c.id));
   batch.delete(db.collection("clienti").doc(c.id));
   registra(batch, "clienti", "Cliente eliminato", c.nome + " · " + indirizzoTesto(c), c.id);
   await batch.commit();
@@ -441,6 +448,7 @@ function creaConsegne(app) {
     v.classList.toggle("nascosto", !!collegato || !puoCaricareOrdini() || !conIndirizzo || $("ord-cliente").disabled);
     $("ord-collegato").textContent = collegato ? "👤 Cliente in archivio" : "";
     $("campo-consegna").classList.toggle("nascosto", !consegna);
+    app.clienteScelto();
   }
   $("ord-modalita").addEventListener("change", aggiornaCollegato);
   // Tendina: tutti i clienti in archivio, filtrati mentre si scrive
@@ -533,11 +541,20 @@ function creaConsegne(app) {
     const w = modificaCli = modifica && (isAdmin() || (!id && puoCaricareOrdini())); // la segreteria aggiunge, solo l'admin modifica
     $("titolo-cliente").textContent = c ? c.nome : "Nuovo cliente";
     $("cli-tipo").value = c?.tipo || "cliente";
-    ["nome", "telefono", "via", "citta", "cap", "prov", "da", "a", "note"].forEach((k) => { $("cli-" + k).value = c?.[k] || ""; });
+    ["nome", "telefono", "via", "citta", "cap", "prov", "da", "a", "note", "ragione", "piva", "cf", "sede"].forEach((k) => { $("cli-" + k).value = c?.[k] || ""; });
     $("cli-sosta").value = c?.sosta ?? "";
     $("cli-pos").value = haCoord(c) ? c.lat + ", " + c.lon : "";
     $("cli-pos-esito").textContent = AIUTO_POS;
     document.querySelectorAll("#form-cliente input, #form-cliente textarea, #form-cliente select").forEach((x) => { x.disabled = !w; });
+    // Prezzi: li scrive solo l'admin, e solo quando le regole nuove sono pubblicate
+    const p = id ? app.prezziCliente(id) : null;
+    $("cli-prezzi").classList.toggle("nascosto", !isAdmin());
+    $("cli-prezzi-nota").textContent = app.prezziAttivi() ? "A pezzo singolo, IVA esclusa. Vale per tutti i prodotti di quel magazzino. Li vedono solo admin e segreteria." : app.avvisoRegole();
+    Object.keys(TIPI).forEach((t) => {
+      const x = $("cli-prezzo-" + t);
+      x.value = p?.[t] == null ? "" : euroPrezzo(p[t]).replace("€ ", "");
+      if (!app.prezziAttivi()) x.disabled = true;
+    });
     ["btn-salva-cliente", "btn-qui"].forEach((x) => $(x).classList.toggle("nascosto", !w));
     $("btn-annulla-cliente").textContent = c && w ? "Annulla" : "Chiudi";
     const ex = $("cli-extra");
@@ -548,7 +565,7 @@ function creaConsegne(app) {
     });
     if (c && w) bottoneExtra(ex, "Elimina cliente", "btn-pericolo", async () => {
       if (!await chiedi("Eliminare " + c.nome + " dall'archivio? I suoi ordini restano.")) return;
-      await eliminaCliente(c); chiudi("cliente");
+      await eliminaCliente(c, !!app.prezziCliente(c.id)); chiudi("cliente");
     });
     $("modale-cliente").classList.remove("nascosto");
   }
@@ -589,12 +606,22 @@ function creaConsegne(app) {
     if (da && a && da >= a) { avvisa("L'orario \"Fino alle\" deve essere dopo \"Riceve dalle\"."); return; }
     if (editCli && p && haCoord(editCli) && p.lat === editCli.lat && p.lon === editCli.lon && indirizzoTesto(ind) !== indirizzoTesto(editCli)
       && await chiedi("Hai cambiato l'indirizzo ma la posizione esatta è ancora quella vecchia. La cancello?")) p = null;
+    const piva = pulisciPiva($("cli-piva").value), cf = pulisciPiva($("cli-cf").value), errore = controllaFiscali(piva, cf);
+    if (errore) { avvisa(errore); return; }
+    let prezzi = null;
+    const primaPrezzi = editCli ? app.prezziCliente(editCli.id) : null;
+    if (isAdmin() && app.prezziAttivi()) {
+      const p = Object.fromEntries(Object.keys(TIPI).map((t) => [t, leggiPrezzo($("cli-prezzo-" + t).value)]));
+      if (Object.values(p).some(Number.isNaN)) { avvisa("Il prezzo non è leggibile. Scrivilo così: 2,50"); return; }
+      if (Object.keys(p).some((t) => p[t] !== (primaPrezzi?.[t] ?? null))) prezzi = p;
+    }
     $("btn-salva-cliente").disabled = true;
     try {
       const salvato = await salvaCliente(editCli, {
         nome: $("cli-nome").value.trim(), tipo: $("cli-tipo").value, telefono: $("cli-telefono").value.trim(), ...ind, da, a,
-        sosta: numero($("cli-sosta").value), lat: p?.lat ?? null, lon: p?.lon ?? null, note: $("cli-note").value.trim()
-      });
+        sosta: numero($("cli-sosta").value), lat: p?.lat ?? null, lon: p?.lon ?? null, note: $("cli-note").value.trim(),
+        ragione: $("cli-ragione").value.trim(), piva, cf, sede: $("cli-sede").value.trim()
+      }, prezzi, primaPrezzi);
       chiudiCliente(salvato);
     } catch (err) { avvisa("Errore: " + err.message); }
     $("btn-salva-cliente").disabled = false;
@@ -692,5 +719,5 @@ function creaConsegne(app) {
 
   const isPuntoVendita = (o) => !!o.clienteId && cliente(o.clienteId)?.tipo === "puntovendita";
 
-  return { isPuntoVendita, avvia, aggiornaOrdini, apriOrdine, datiOrdine, indirizzoOrdine };
+  return { isPuntoVendita, cliente, clienteOrdine: () => collegato, avvia, aggiornaOrdini, apriOrdine, datiOrdine, indirizzoOrdine };
 }
