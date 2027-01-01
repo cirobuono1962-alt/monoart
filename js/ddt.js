@@ -128,11 +128,11 @@ function chiediTrasporto(p, titolo) {
       <div class="campo"><label for="tr-ora">Ora (facoltativa)</label><input type="time" id="tr-ora" /></div></div>
     <div class="campo"><label for="tr-causale">Causale</label><select id="tr-causale">${scelte(CAUSALI.map((c) => [c, c]))}</select></div>
     <div class="campo"><label for="tr-chi">Trasporto a cura di</label><select id="tr-chi">${scelte(Object.entries(TRASPORTO))}</select></div>
-    <div class="campo" id="tr-campo-vettore"><label for="tr-vettore">Corriere: nome, indirizzo e partita IVA</label><textarea id="tr-vettore" rows="2"></textarea></div>
+    <div class="campo" id="tr-campo-vettore"><label for="tr-vettore">Corriere: nome, indirizzo e partita IVA</label><textarea id="tr-vettore" rows="2" maxlength="250"></textarea></div>
     <div class="riga-due"><div class="campo"><label for="tr-colli">Numero colli</label><input type="number" id="tr-colli" min="1" step="1" inputmode="numeric" /></div>
       <div class="campo"><label for="tr-peso">Peso (facoltativo)</label><input type="text" id="tr-peso" placeholder="Es. 12 kg" /></div></div>
     <div class="campo"><label for="tr-aspetto">Aspetto dei beni</label><input type="text" id="tr-aspetto" /></div>
-    <div class="campo"><label for="tr-note">Note sul DDT (facoltative)</label><textarea id="tr-note" rows="2"></textarea></div>
+    <div class="campo"><label for="tr-note">Note sul DDT (facoltative)</label><textarea id="tr-note" rows="2" maxlength="400"></textarea></div>
     <label class="spunta"><input type="checkbox" id="tr-prezzi" /> Stampa i prezzi sul DDT</label>`, "Crea il DDT", (el) => {
     const v = (id) => el(id).value.trim(), chi = v("tr-chi"), colli = Number(v("tr-colli"));
     if (!v("tr-data")) return "Scrivi il giorno in cui parte la merce.";
@@ -168,10 +168,8 @@ function creaPdfDdt(JsPDF, d) {
     testo.forEach(([s, stile], i) => { doc.setFont("helvetica", stile); doc.text(s, x + 3, y + 10 + i * 4.8); });
     return y + h;
   };
-  copie.forEach((copia, n) => {
-    if (n) doc.addPage();
-    const prima = doc.getNumberOfPages();
-    // Intestazione
+  // Parte alta del foglio: mittente, numero, destinatario. Restituisce dove comincia la tabella
+  const testata = (copia) => {
     doc.setTextColor(20); doc.setFont("helvetica", "bold"); doc.setFontSize(14);
     const nome = doc.splitTextToSize(T(m.nome), 95);
     doc.text(nome, 14, 18);
@@ -182,49 +180,68 @@ function creaPdfDdt(JsPDF, d) {
     doc.setFontSize(15); doc.setTextColor(20); doc.text("N. " + d.numero + " del " + formattaData(d.data), 196, 26, { align: "right" });
     doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text("D.P.R. 472/1996 - Copia per il " + copia, 196, 31.5, { align: "right" });
     if (d.stato === "annullato") { doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(192, 57, 43); doc.text("ANNULLATO", 196, 40, { align: "right" }); }
-    // Destinatario e luogo di consegna
     y = Math.max(y, 42) + 2;
     const a = riquadro(14, y, 89, "DESTINATARIO", [c.ragione || c.nome, c.sede, datiFiscaliPdf(c)]);
     const b = riquadro(107, y, 89, "LUOGO DI DESTINAZIONE", [c.nome, d.destinazione, c.telefono ? "Tel. " + c.telefono : ""]);
     const h = Math.max(a.h, b.h);
     a.disegna(h); b.disegna(h);
-    // Merce
-    const conPrezzi = d.conPrezzi, tot = totaleRigheDdt(d.righe), colonne = conPrezzi ? 5 : 3;
-    const body = Object.keys(TIPI).flatMap((t) => {
-      const suoi = d.righe.filter((r) => r.tipo === t);
-      return suoi.length ? [[{ content: T(nomeTipo(t)), colSpan: colonne, styles: { fontStyle: "bold", fillColor: [227, 237, 247], textColor: 20 } }],
-        ...suoi.map((r) => [T(r.codice), T(r.nome), r.pz, ...(conPrezzi ? [euroPrezzo(r.prezzo), r.prezzo == null ? "" : euro(importoRiga(r))] : [])])] : [];
-    });
-    body.push(["", "TOTALE PEZZI", d.righe.reduce((s, r) => s + r.pz, 0), ...(conPrezzi ? ["", tot.completo ? euro(tot.totale) : ""] : [])].map((content) => ({ content, styles: { fontStyle: "bold" } })));
-    const destra = conPrezzi ? [2, 3, 4] : [2];
-    doc.autoTable({
-      startY: y + h + 6, margin: { bottom: 18 },
+    return y + h + 6;
+  };
+
+  // Parte bassa del foglio: causale, trasporto e firme, sempre ancorati in fondo
+  const FONDO = 283, FIRME = 24, NOTA = 6; // NOTA: la riga sotto la tabella ("IVA esclusa", "segue")
+  const info = [["Causale del trasporto", d.causale], ["Trasporto a cura di", d.trasporto === "vettore" ? "Vettore" : TRASPORTO[d.trasporto]], ["Inizio trasporto", formattaData(d.dataTrasporto) + (d.ora ? " ore " + d.ora : "")],
+    ["Numero colli", d.colli], ["Aspetto dei beni", d.aspetto], ["Peso", d.peso], ["Vettore", d.vettore], ["Note", d.note]].filter(([, v]) => v).map(([k, v]) => [k, String(v).split("\n").map(T).filter(Boolean).join("\n")]);
+  const tabellaInfo = (foglio, da, corpo) => { foglio.autoTable({ startY: da, margin: { bottom: 10 }, body: info, theme: "grid", styles: { fontSize: corpo, cellPadding: corpo / 5.4 }, columnStyles: { 0: { cellWidth: 45, fontStyle: "bold" } } }); return foglio.lastAutoTable; };
+  const altezza = (t) => t.body.reduce((s, r) => s + r.height, 0);
+  const firme = [d.trasporto === "destinatario" ? "FIRMA DEL MITTENTE" : d.trasporto === "vettore" ? "FIRMA DEL VETTORE" : "FIRMA DEL CONDUCENTE", "FIRMA DEL DESTINATARIO"];
+
+  // Merce
+  const conPrezzi = d.conPrezzi, tot = totaleRigheDdt(d.righe), colonne = conPrezzi ? 5 : 3, destra = conPrezzi ? [2, 3, 4] : [2];
+  const titolo = (t, segue) => [{ content: T(nomeTipo(t)) + (segue ? " - segue" : ""), colSpan: colonne, styles: { fontStyle: "bold", fillColor: [227, 237, 247], textColor: 20 } }];
+  const articoli = Object.keys(TIPI).flatMap((t) => d.righe.filter((r) => r.tipo === t)
+    .map((r) => ({ tipo: t, riga: [T(r.codice), T(r.nome), r.pz, ...(conPrezzi ? [euroPrezzo(r.prezzo), r.prezzo == null ? "" : euro(importoRiga(r))] : [])] })));
+  const totale = ["", "TOTALE PEZZI", d.righe.reduce((s, r) => s + r.pz, 0), ...(conPrezzi ? ["", tot.completo ? euro(tot.totale) : ""] : [])].map((content) => ({ content, styles: { fontStyle: "bold" } }));
+  const tabellaMerce = (foglio, da, body) => {
+    foglio.autoTable({
+      startY: da, margin: { bottom: 5 },
       head: [["Codice", "Descrizione", "Pezzi", ...(conPrezzi ? ["Prezzo", "Importo"] : [])]], body,
       styles: { fontSize: 9.5 }, headStyles: { fillColor: blu },
       columnStyles: { 0: { cellWidth: 24 }, ...Object.fromEntries(destra.map((i) => [i, { halign: "right", cellWidth: 26 }])) },
       didParseCell: (x) => { if (x.section === "head" && destra.includes(x.column.index)) x.cell.styles.halign = "right"; }
     });
-    y = doc.lastAutoTable.finalY + 4;
-    if (conPrezzi) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(20); doc.text("Prezzi e importi IVA esclusa.", 196, y + 1, { align: "right" }); y += 5; }
-    // Trasporto e firme: sempre in fondo al foglio, anche con pochi articoli
-    const info = [["Causale del trasporto", d.causale], ["Trasporto a cura di", d.trasporto === "vettore" ? "Vettore" : TRASPORTO[d.trasporto]], ["Inizio trasporto", formattaData(d.dataTrasporto) + (d.ora ? " ore " + d.ora : "")],
-      ["Numero colli", d.colli], ["Aspetto dei beni", d.aspetto], ["Peso", d.peso], ["Vettore", d.vettore], ["Note", d.note]].filter(([, v]) => v).map(([k, v]) => [k, String(v).split("\n").map(T).join("\n")]);
-    const tabella = (foglio, da) => { foglio.autoTable({ startY: da, margin: { bottom: 18 }, body: info, theme: "grid", styles: { fontSize: 9.5 }, columnStyles: { 0: { cellWidth: 45, fontStyle: "bold" } }, rowPageBreak: "avoid" }); return foglio.lastAutoTable.finalY; };
-    // Si misura su un foglio di prova, per sapere da dove partire; se sotto gli articoli non c'è posto si usa il fondo del foglio dopo
-    const FONDO = 283, FIRME = 24, inizio = Math.max(20, FONDO - FIRME - 6 - (tabella(new JsPDF(), 14) - 14));
-    if (y > inizio) doc.addPage();
-    y = tabella(doc, inizio) + 6;
-    if (y + FIRME > FONDO + 1) { doc.addPage(); y = FONDO - FIRME; } // note lunghissime
-    const firme = [d.trasporto === "destinatario" ? "FIRMA DEL MITTENTE" : d.trasporto === "vettore" ? "FIRMA DEL VETTORE" : "FIRMA DEL CONDUCENTE", "FIRMA DEL DESTINATARIO"];
-    firme.forEach((f, i) => riquadro(14 + i * 93, y, 89, f, [], FIRME));
-    // Numero di pagina dentro questa copia
-    const ultima = doc.getNumberOfPages();
-    for (let p = prima; p <= ultima; p++) {
-      doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110);
-      doc.text("DDT n. " + d.numero + " del " + formattaData(d.data) + " - copia per il " + copia + " - pagina " + (p - prima + 1) + " di " + (ultima - prima + 1), 105, 290, { align: "center" });
-    }
-    doc.setPage(ultima);
+    return foglio.lastAutoTable;
+  };
+
+  const alto = testata(copie[0]);
+  // Note lunghissime: il blocco in fondo si scrive più piccolo, per lasciare posto agli articoli
+  let corpo = 9.5, inizioInfo;
+  for (; ; corpo -= 0.5) { inizioInfo = FONDO - FIRME - 6 - altezza(tabellaInfo(new JsPDF(), 14, corpo)); if (corpo <= 5 || inizioInfo - alto > 55) break; }
+  // Divide gli articoli in fogli, misurando l'altezza vera di ogni riga. Il totale non resta mai solo
+  const prova = tabellaMerce(new JsPDF(), 14, [titolo("monoporzioni"), totale, ...articoli.map((x) => x.riga)]), righeH = prova.body.map((r) => r.height);
+  const spazio = inizioInfo - 4 - NOTA - alto - prova.head[0].height, fogli = [];
+  let foglio = null, usato = 0, tipo = null;
+  articoli.forEach((x, i) => {
+    const ultimo = i === articoli.length - 1, serve = () => (tipo === x.tipo ? 0 : righeH[0]) + righeH[i + 2] + (ultimo ? righeH[1] : 0);
+    const segue = tipo === x.tipo;
+    if (!foglio || (usato + serve() > spazio && foglio.length)) { foglio = []; fogli.push(foglio); usato = 0; tipo = null; }
+    usato += serve();
+    if (tipo !== x.tipo) { foglio.push(titolo(x.tipo, segue)); tipo = x.tipo; }
+    foglio.push(x.riga);
   });
+  fogli[fogli.length - 1].push(totale);
+
+  copie.forEach((copia, n) => fogli.forEach((body, i) => {
+    if (n || i) { doc.addPage(); testata(copia); }
+    const fine = tabellaMerce(doc, alto, body).finalY + 5, ultimo = i === fogli.length - 1;
+    const nota = ultimo ? (conPrezzi ? "Prezzi e importi IVA esclusa." : "") : "Segue nel foglio " + (i + 2) + " di " + fogli.length + ".";
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(20);
+    if (nota) doc.text(nota, 196, fine, { align: "right" });
+    tabellaInfo(doc, inizioInfo, corpo);
+    firme.forEach((f, k) => riquadro(14 + k * 93, FONDO - FIRME, 89, f, [], FIRME));
+    doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(110);
+    doc.text("DDT n. " + d.numero + " del " + formattaData(d.data) + " - copia per il " + copia + " - foglio " + (i + 1) + " di " + fogli.length, 105, 290, { align: "center" });
+  }));
   return doc;
 }
 
