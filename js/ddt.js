@@ -206,15 +206,17 @@ function creaPdfDdt(JsPDF, d) {
     });
     y = doc.lastAutoTable.finalY + 4;
     if (conPrezzi) { doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(20); doc.text("Prezzi e importi IVA esclusa.", 196, y + 1, { align: "right" }); y += 5; }
-    // Trasporto
+    // Trasporto e firme: sempre in fondo al foglio, anche con pochi articoli
     const info = [["Causale del trasporto", d.causale], ["Trasporto a cura di", d.trasporto === "vettore" ? "Vettore" : TRASPORTO[d.trasporto]], ["Inizio trasporto", formattaData(d.dataTrasporto) + (d.ora ? " ore " + d.ora : "")],
       ["Numero colli", d.colli], ["Aspetto dei beni", d.aspetto], ["Peso", d.peso], ["Vettore", d.vettore], ["Note", d.note]].filter(([, v]) => v).map(([k, v]) => [k, String(v).split("\n").map(T).join("\n")]);
-    doc.autoTable({ startY: y, margin: { bottom: 18 }, body: info, theme: "grid", styles: { fontSize: 9.5 }, columnStyles: { 0: { cellWidth: 45, fontStyle: "bold" } }, rowPageBreak: "avoid" });
-    y = doc.lastAutoTable.finalY + 8;
-    // Firme
-    if (y + 24 > 280) { doc.addPage(); y = 20; }
+    const tabella = (foglio, da) => { foglio.autoTable({ startY: da, margin: { bottom: 18 }, body: info, theme: "grid", styles: { fontSize: 9.5 }, columnStyles: { 0: { cellWidth: 45, fontStyle: "bold" } }, rowPageBreak: "avoid" }); return foglio.lastAutoTable.finalY; };
+    // Si misura su un foglio di prova, per sapere da dove partire; se sotto gli articoli non c'è posto si usa il fondo del foglio dopo
+    const FONDO = 283, FIRME = 24, inizio = Math.max(20, FONDO - FIRME - 6 - (tabella(new JsPDF(), 14) - 14));
+    if (y > inizio) doc.addPage();
+    y = tabella(doc, inizio) + 6;
+    if (y + FIRME > FONDO + 1) { doc.addPage(); y = FONDO - FIRME; } // note lunghissime
     const firme = [d.trasporto === "destinatario" ? "FIRMA DEL MITTENTE" : d.trasporto === "vettore" ? "FIRMA DEL VETTORE" : "FIRMA DEL CONDUCENTE", "FIRMA DEL DESTINATARIO"];
-    firme.forEach((f, i) => riquadro(14 + i * 93, y, 89, f, [], 24));
+    firme.forEach((f, i) => riquadro(14 + i * 93, y, 89, f, [], FIRME));
     // Numero di pagina dentro questa copia
     const ultima = doc.getNumberOfPages();
     for (let p = prima; p <= ultima; p++) {
